@@ -3,22 +3,25 @@ import {
   ArrowRight,
   Building2,
   CheckCircle2,
+  FileCheck2,
   Globe,
   MapPin,
   Tag,
 } from "lucide-react";
-import { SchemeSummary } from "../types/scheme";
+import { SchemeDocumentReadiness, SchemeSummary } from "../types/scheme";
 
 interface SchemeCardProps {
   scheme: SchemeSummary;
   matchReasons?: string[];
   eligibilityPreview?: string;
+  documentReadiness?: SchemeDocumentReadiness;
 }
 
 export function SchemeCard({
   scheme,
   matchReasons,
   eligibilityPreview,
+  documentReadiness,
 }: SchemeCardProps) {
   const org = scheme.ministry || scheme.department;
   const { ageMin, ageMax, gender, caste, incomeMax, disability, bpl } =
@@ -68,7 +71,9 @@ export function SchemeCard({
 
         {/* Description */}
         <p className="mt-2.5 text-sm leading-relaxed text-slate-600 line-clamp-3">
-          {scheme.description || eligibilityPreview || "View scheme details for full benefits and criteria."}
+          {scheme.description ||
+            eligibilityPreview ||
+            "View scheme details for full benefits and criteria."}
         </p>
 
         {/* Match Reasons (shown in Eligibility Results) */}
@@ -83,6 +88,27 @@ export function SchemeCard({
                 {reason}
               </span>
             ))}
+          </div>
+        )}
+
+        {/* DigiLocker Document Readiness Badge */}
+        {documentReadiness && documentReadiness.totalChecked > 0 && (
+          <div className="mt-3 rounded-xl border border-sky-200 bg-sky-50/70 px-3 py-2 text-xs">
+            <div className="flex items-center justify-between font-semibold text-sky-900">
+              <span className="inline-flex items-center gap-1.5">
+                <FileCheck2 className="h-3.5 w-3.5 text-sky-700" />
+                DigiLocker Document Readiness
+              </span>
+              <span>
+                {documentReadiness.readyCount}/{documentReadiness.totalChecked} Ready
+              </span>
+            </div>
+            {documentReadiness.missingDocs.length > 0 && (
+              <p className="mt-1 text-[11px] text-slate-600 line-clamp-1">
+                Missing: {documentReadiness.missingDocs.slice(0, 2).join(", ")}
+                {documentReadiness.missingDocs.length > 2 ? "…" : ""}
+              </p>
+            )}
           </div>
         )}
 

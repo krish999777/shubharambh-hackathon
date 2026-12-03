@@ -64,12 +64,18 @@ export function Navbar() {
           <NavLink to="/schemes" className={linkClass}>
             All Schemes
           </NavLink>
+          <NavLink to="/digilocker" className={linkClass}>
+            DigiLocker
+          </NavLink>
+          <NavLink to="/chat" className={linkClass}>
+            AI Chat
+          </NavLink>
           <Link
             to="/eligibility"
             className="ml-1 inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700"
           >
             <Sparkles className="h-4 w-4" />
-            Find Schemes For You
+            Find Schemes
           </Link>
         </nav>
 
@@ -103,6 +109,12 @@ export function Navbar() {
             </NavLink>
             <NavLink to="/schemes" onClick={() => setMobileOpen(false)} className={linkClass}>
               All Schemes Directory
+            </NavLink>
+            <NavLink to="/digilocker" onClick={() => setMobileOpen(false)} className={linkClass}>
+              DigiLocker Auto-Fill
+            </NavLink>
+            <NavLink to="/chat" onClick={() => setMobileOpen(false)} className={linkClass}>
+              AI Assistant (No Login)
             </NavLink>
             <Link
               to="/eligibility"

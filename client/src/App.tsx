@@ -1,7 +1,11 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { BrowserRouter, Link, Route, Routes, useLocation } from "react-router-dom";
+import { Bot, X } from "lucide-react";
+import { ChatAssistant } from "./components/ChatAssistant";
 import { Footer } from "./components/Footer";
 import { Navbar } from "./components/Navbar";
+import { ChatPage } from "./pages/ChatPage";
+import { DigiLockerPage } from "./pages/DigiLockerPage";
 import { EligibilityPage } from "./pages/EligibilityPage";
 import { HomePage } from "./pages/HomePage";
 import { SchemeDetailPage } from "./pages/SchemeDetailPage";
@@ -13,6 +17,47 @@ function ScrollToTop() {
     window.scrollTo(0, 0);
   }, [pathname]);
   return null;
+}
+
+function FloatingChatLauncher() {
+  const { pathname } = useLocation();
+  const [open, setOpen] = useState(false);
+
+  if (pathname === "/chat") return null;
+
+  return (
+    <>
+      {!open && (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="fixed bottom-5 right-5 z-50 inline-flex items-center gap-2 rounded-full bg-emerald-600 px-5 py-3.5 text-sm font-bold text-white shadow-xl transition hover:bg-emerald-700 cursor-pointer"
+        >
+          <Bot className="h-5 w-5" />
+          <span>Ask AI (No Login)</span>
+        </button>
+      )}
+
+      {open && (
+        <div className="fixed bottom-4 right-4 z-50 flex h-[600px] max-h-[82vh] w-[92vw] max-w-md flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl">
+          <div className="flex items-center justify-between bg-slate-900 px-4 py-2 text-xs text-white">
+            <span>Zero-Login Scheme Sahayak</span>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="rounded p-1 hover:bg-slate-800 cursor-pointer"
+              aria-label="Close chat"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          <div className="flex-1 min-h-0">
+            <ChatAssistant compact onCloseDrawer={() => setOpen(false)} />
+          </div>
+        </div>
+      )}
+    </>
+  );
 }
 
 function NotFoundPage() {
@@ -44,10 +89,13 @@ export function App() {
             <Route path="/schemes" element={<SchemesDirectoryPage />} />
             <Route path="/schemes/:slug" element={<SchemeDetailPage />} />
             <Route path="/eligibility" element={<EligibilityPage />} />
+            <Route path="/digilocker" element={<DigiLockerPage />} />
+            <Route path="/chat" element={<ChatPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </main>
         <Footer />
+        <FloatingChatLauncher />
       </div>
     </BrowserRouter>
   );

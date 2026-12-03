@@ -3,6 +3,8 @@ import express from "express";
 import helmet from "helmet";
 import { env } from "./config/env.js";
 import { pool } from "./db/pool.js";
+import { chatRouter } from "./routes/chat.js";
+import { digilockerRouter } from "./routes/digilocker.js";
 import { eligibilityRouter } from "./routes/eligibility.js";
 import { schemesRouter } from "./routes/schemes.js";
 
@@ -20,13 +22,34 @@ export function createApp() {
 
   app.get("/api/health", async (_req, res, next) => {
     try {
-      const dbRes = await pool.query<{ total: string }>(
-        `SELECT COUNT(*)::text AS total FROM schemes`
-      );
+      const dbRes = await pool.query<{
+        total: string;
+        embedded: string;
+        jev_enriched: string;
+      }>(`
+        SELECT
+          COUNT(*)::text AS total,
+          COUNT(*) FILTER (WHERE embedding IS NOT NULL)::text AS embedded,
+          COUNT(*) FILTER (WHERE jev_tags IS NOT NULL)::text AS jev_enriched
+        FROM schemes
+      `);
+      const row = dbRes.rows[0];
       res.json({
         status: "ok",
         database: "connected",
-        schemeCount: Number.parseInt(dbRes.rows[0]?.total ?? "0", 10),
+        schemeCount: Number.parseInt(row?.total ?? "0", 10),
+        embeddedCount: Number.parseInt(row?.embedded ?? "0", 10),
+        jevEnrichedCount: Number.parseInt(row?.jev_enriched ?? "0", 10),
+        features: {
+          geminiModel: env.GEMINI_MODEL,
+          geminiConfigured: Boolean(env.GEMINI_API_KEY),
+          jevModel: env.JEV_MODEL,
+          openrouterJevConfigured: Boolean(env.OPENROUTER_API_KEY),
+          digilockerMode: env.DIGILOCKER_MODE,
+          digilockerOfficialConfigured: Boolean(
+            env.DIGILOCKER_CLIENT_ID && env.DIGILOCKER_CLIENT_SECRET
+          ),
+        },
       });
     } catch (err) {
       next(err);
@@ -35,6 +58,8 @@ export function createApp() {
 
   app.use("/api", schemesRouter);
   app.use("/api", eligibilityRouter);
+  app.use("/api", chatRouter);
+  app.use("/api", digilockerRouter);
 
   app.use(
     (

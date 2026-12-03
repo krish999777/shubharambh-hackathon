@@ -7,18 +7,16 @@
 
 ---
 
-## 1. Mission & Scope Boundaries (V1 vs. Future Phases)
+## 1. Mission & Implemented Scope (Full Build Complete)
 
-### V1 Implemented Scope (Active Now)
-1. **Complete Scheme Directory (`myscheme.gov.in` parity):** Ingest real Central and State/UT government schemes (~4,693 schemes) into PostgreSQL with full metadata, benefits, eligibility text, application steps, required documents, and official apply links.
-2. **Search & Multi-Faceted Filtering:** PostgreSQL Full-Text Search (`tsvector` + GIN) combined with multi-facet filters (Level, State/UT, Category, Ministry/Department, Benefit Type, Application Mode, Gender, Caste, Residence, Disability, BPL).
-3. **Scheme Detail Pages:** Structured detail views mirroring `myscheme.gov.in` (Details, Benefits, Eligibility, Application Process, Documents Required, Official Links).
-4. **Multi-Step Eligibility Form ("Find Schemes for You"):** Deterministic PostgreSQL eligibility matching across Age, Gender, State, Residence, Caste/Category, Disability, BPL Status, Student Status, Occupation/Employment, and Annual Family Income.
-
-### Explicitly Deferred Features (Do NOT Implement in V1)
-* **AI / Conversational Chatbot Features:** Deferred to Future Phase.
-* **Jev (TypeSafe AI System One Model):** Researched and documented for Future Phase AI routing/classification/guardrails; do not integrate yet.
-* **DigiLocker Integration (OAuth / PDF Upload / Document Readiness):** Deferred to Future Phase.
+### Implemented Scope (Active Now)
+1. **Complete Scheme Directory (`myscheme.gov.in` parity):** Ingested 4,693 real Central and State/UT government schemes into PostgreSQL with full metadata, benefits, eligibility text, application steps, required documents, and official apply links.
+2. **Search & Multi-Faceted Filtering:** PostgreSQL Full-Text Search (`tsvector` + GIN) + `pg_trgm` fuzzy matching combined with multi-facet filters (Level, State/UT, Category, Ministry/Department, Benefit Type, Application Mode, Gender, Caste, Residence, Disability, BPL, Student).
+3. **Scheme Detail Pages:** Structured detail views mirroring `myscheme.gov.in` (Details, Benefits, Eligibility, Application Process, Interactive Documents Checklist, Official Links).
+4. **Multi-Step Eligibility Form ("Find Schemes for You"):** Deterministic PostgreSQL eligibility matching across Age, Gender, State, Residence, Caste/Category, Disability, BPL Status, Student Status, Occupation/Employment, and Annual Family Income, plus DigiLocker Document Readiness scoring.
+5. **Zero-Login Conversational AI Chatbot + Hybrid RAG (`gemini-4-hydrogen` + `gemini-embedding-001`):** Tool-calling assistant grounded strictly in PostgreSQL scheme data, accessible via `/chat` and global floating drawer without login.
+6. **Jev (`~typesafe/jev-latest` via OpenRouter):** System One model running batch scheme enrichment (`jev:enrich`), sub-500ms chat intent/profile routing, and post-response grounding verification.
+7. **3-Mode DigiLocker Auto-Fill & Document Readiness (`/digilocker`):** Official MeriPehchaan PKCE OAuth (`official`), ephemeral in-memory PDF/XML upload parser (`upload`), and interactive OAuth simulator (`simulator`).
 
 ---
 

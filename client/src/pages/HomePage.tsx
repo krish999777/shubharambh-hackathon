@@ -107,20 +107,32 @@ export function HomePage() {
             </div>
 
             {/* Primary CTAs */}
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
               <Link
                 to="/eligibility"
-                className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-6 py-3.5 text-sm font-bold text-slate-950 shadow-lg transition hover:bg-amber-300"
+                className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-5 py-3.5 text-sm font-bold text-slate-950 shadow-lg transition hover:bg-amber-300"
               >
                 <Sparkles className="h-4 w-4" />
-                Find Schemes For You (Eligibility Form)
+                Find Schemes (Form)
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
-                to="/schemes"
-                className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-6 py-3.5 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/20"
+                to="/chat"
+                className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-3.5 text-sm font-bold text-slate-950 shadow-lg transition hover:bg-emerald-400"
               >
-                Explore Full Directory
+                Ask AI Assistant (No Login)
+              </Link>
+              <Link
+                to="/digilocker"
+                className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-5 py-3.5 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/20"
+              >
+                DigiLocker Auto-Fill
+              </Link>
+              <Link
+                to="/schemes"
+                className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-5 py-3.5 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/20"
+              >
+                Browse Directory
               </Link>
             </div>
           </div>

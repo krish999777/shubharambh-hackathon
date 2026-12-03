@@ -1,4 +1,9 @@
 import {
+  ChatProfileState,
+  ChatResponsePayload,
+  ChatTurnMessage,
+  DigiLockerExtractionResult,
+  DigiLockerStatusResponse,
   EligibilityInput,
   EligibilityResponse,
   FacetsResponse,
@@ -73,4 +78,60 @@ export async function matchEligibility(
     body: JSON.stringify(payload),
   });
   return handleJson<EligibilityResponse>(res);
+}
+
+export async function sendChatMessage(
+  messages: ChatTurnMessage[],
+  profile: ChatProfileState
+): Promise<ChatResponsePayload> {
+  const res = await fetch(`${API_BASE}/chat`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ messages, profile }),
+  });
+  return handleJson<ChatResponsePayload>(res);
+}
+
+export async function fetchDigiLockerStatus(): Promise<DigiLockerStatusResponse> {
+  const res = await fetch(`${API_BASE}/digilocker/status`);
+  return handleJson<DigiLockerStatusResponse>(res);
+}
+
+export async function startOfficialDigiLockerOAuth(): Promise<{
+  configured: boolean;
+  authorizeRedirectUrl?: string;
+  error?: string;
+}> {
+  const res = await fetch(`${API_BASE}/digilocker/authorize`);
+  const data = (await res.json()) as {
+    configured: boolean;
+    authorizeRedirectUrl?: string;
+    error?: string;
+  };
+  return data;
+}
+
+export async function uploadDigiLockerDocuments(
+  files: File[]
+): Promise<DigiLockerExtractionResult> {
+  const fd = new FormData();
+  for (const file of files) {
+    fd.append("documents", file);
+  }
+  const res = await fetch(`${API_BASE}/digilocker/parse-upload`, {
+    method: "POST",
+    body: fd,
+  });
+  return handleJson<DigiLockerExtractionResult>(res);
+}
+
+export async function simulateDigiLocker(
+  personaId: string
+): Promise<DigiLockerExtractionResult> {
+  const res = await fetch(`${API_BASE}/digilocker/simulate`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ personaId }),
+  });
+  return handleJson<DigiLockerExtractionResult>(res);
 }

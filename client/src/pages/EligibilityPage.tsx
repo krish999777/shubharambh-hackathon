@@ -1,8 +1,12 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
+  Bot,
   CheckCircle2,
+  FileCheck2,
   RotateCcw,
   Sparkles,
 } from "lucide-react";
@@ -16,6 +20,12 @@ import {
 } from "../types/scheme";
 
 const STORAGE_KEY = "myscheme_eligibility_profile_v1";
+const DIGILOCKER_META_KEY = "myscheme_digilocker_sync_v1";
+
+interface DigiLockerSyncMeta {
+  verifiedDocTypes?: string[];
+  warnings?: string[];
+}
 
 const DEFAULT_FORM: EligibilityInput = {
   age: 22,
@@ -65,6 +75,15 @@ export function EligibilityPage() {
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [digiMeta] = useState<DigiLockerSyncMeta>(() => {
+    try {
+      const raw = localStorage.getItem(DIGILOCKER_META_KEY);
+      if (raw) return JSON.parse(raw) as DigiLockerSyncMeta;
+    } catch {
+      // ignore
+    }
+    return {};
+  });
 
   useEffect(() => {
     fetchFacets()
@@ -110,6 +129,7 @@ export function EligibilityPage() {
     setSubmitted(false);
     setStep(1);
     localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(DIGILOCKER_META_KEY);
   };
 
   const handleResultFilterChange = (patch: Partial<EligibilityInput>) => {
@@ -137,7 +157,34 @@ export function EligibilityPage() {
 
       {/* Wizard Form View */}
       {!submitted ? (
-        <div className="mx-auto max-w-3xl rounded-3xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm">
+        <div className="mx-auto max-w-3xl space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-sky-200 bg-sky-50/70 px-5 py-3.5 text-xs">
+            <div className="flex items-center gap-2 text-sky-950 font-medium">
+              <FileCheck2 className="h-4 w-4 text-sky-700 shrink-0" />
+              <span>
+                {form.verifiedDocTypes && form.verifiedDocTypes.length > 0
+                  ? `DigiLocker synced (${form.verifiedDocTypes.length} docs verified). Review auto-filled fields & fill any remaining gaps.`
+                  : "Want to skip typing? Auto-fill your profile with DigiLocker / PDF upload or talk to AI."}
+              </span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <Link
+                to="/digilocker"
+                className="rounded-lg bg-sky-700 px-3 py-1.5 font-bold text-white hover:bg-sky-800"
+              >
+                DigiLocker Auto-Fill
+              </Link>
+              <Link
+                to="/chat"
+                className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-white px-3 py-1.5 font-bold text-emerald-800 hover:bg-emerald-50"
+              >
+                <Bot className="h-3.5 w-3.5" />
+                AI Chat
+              </Link>
+            </div>
+          </div>
+
+          <div className="rounded-3xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm">
           {/* Step Progress Bar */}
           <div className="mb-8">
             <div className="flex items-center justify-between text-xs font-semibold text-slate-500 mb-2">
@@ -544,6 +591,7 @@ export function EligibilityPage() {
               </button>
             )}
           </div>
+          </div>
         </div>
       ) : (
         /* Results View */
@@ -689,6 +737,17 @@ export function EligibilityPage() {
             </div>
           )}
 
+          {digiMeta.warnings && digiMeta.warnings.length > 0 && (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 space-y-1">
+              {digiMeta.warnings.map((w) => (
+                <p key={w} className="text-xs font-medium text-amber-900 flex items-center gap-2">
+                  <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
+                  {w}
+                </p>
+              ))}
+            </div>
+          )}
+
           {/* Matched Schemes Grid */}
           {loading ? (
             <div className="grid gap-4 md:grid-cols-2">
@@ -708,6 +767,7 @@ export function EligibilityPage() {
                     scheme={item}
                     matchReasons={item.matchReasons}
                     eligibilityPreview={item.eligibilityPreview}
+                    documentReadiness={item.documentReadiness}
                   />
                 ))}
               </div>
