@@ -1,324 +1,194 @@
 # System & Technical Architecture (`architecture.md`)
 
-> **Project:** MyScheme Clone — Scheme Directory, Deterministic Eligibility Engine, DigiLocker Auto-Fill & Zero-Login AI Chatbot  
+> **Project:** MyScheme Clone — Citizen Scheme Directory & Eligibility Platform  
+> **Stack:** **React + TypeScript** (Vite + Tailwind CSS) · **Express + TypeScript** · **PostgreSQL (`pgsql`)**  
 > **Workspace Root:** `/Users/krishshah/all coding stuff/subh hack`  
 > **Companion Docs:** [`agent.md`](./agent.md) | [`land.md`](./land.md)
 
 ---
 
-## 1. High-Level Architecture Overview
+## 1. High-Level Architecture (V1 Implemented + Future Extension Seams)
 
-The system separates **offline data ingestion/normalization** from **online citizen discovery**, ensuring that every discovery surface (Search & Filters, Eligibility Form, DigiLocker Auto-Fill, and Zero-Login AI Chatbot) resolves eligibility through a **single deterministic matching engine** backed by PostgreSQL + `pgvector`.
+V1 establishes a clean, decoupled **React SPA + Express REST API + PostgreSQL** architecture focused on the full scheme directory, search/facets, scheme details, and deterministic eligibility matching. Future modules (**DigiLocker**, **Conversational AI Chatbot**, and **Jev System One**) are shown as dashed extension seams ready to attach to the shared eligibility and search services without rewriting V1.
 
 ```mermaid
 flowchart TD
-    User["Citizen (Browser / Mobile - Zero Login)"] --> WebUI["Next.js Web App (App Router + Tailwind)"]
+    Citizen["Citizen Browser (Zero Login)"] --> ReactApp["React + TypeScript SPA (Vite + Tailwind)"]
 
-    WebUI -->|"Search & Facets"| SearchAPI["GET /api/schemes & /api/facets"]
-    WebUI -->|"Wizard Submit"| EligAPI["POST /api/eligibility/match"]
-    WebUI -->|"OAuth / Upload / Sim"| DigiAPI["DigiLocker Adapter (/api/digilocker/*)"]
-    WebUI -->|"Natural Chat"| ChatAPI["POST /api/chat (Orchestrator)"]
+    ReactApp -->|"GET /api/schemes & /api/facets"| ExpressAPI["Express + TypeScript API Server"]
+    ReactApp -->|"GET /api/schemes/:slug"| ExpressAPI
+    ReactApp -->|"POST /api/eligibility/match"| ExpressAPI
 
-    DigiAPI -->|"Ephemeral Parse (No Raw PII Stored)"| Parser["XML/PDF Attribute Extractor"]
-    Parser -->|"Pre-filled UserProfile + DocTypes"| EligAPI
+    ExpressAPI --> SearchService["Scheme Search & Facet Service"]
+    ExpressAPI --> EligEngine["Deterministic Eligibility Engine"]
 
-    ChatAPI -->|"Tool: update_profile / find_schemes"| EligEngine["Shared Deterministic Eligibility Engine"]
-    ChatAPI -->|"Tool: search_knowledge"| SearchService["Hybrid Search Service (FTS + Vector)"]
-    ChatAPI <-->|"Slot Extraction & Grounded Synthesis"| LLM["LLM Provider (Gemini / OpenAI)"]
+    SearchService --> PG[("PostgreSQL 18 (tsvector FTS + GIN/B-Tree Indexes)")]
+    EligEngine --> PG
 
-    SearchAPI --> SearchService
-    EligAPI --> EligEngine
+    Ingest["Ingestion CLI (server/src/scripts/ingest.ts)"] -->|"Parse & Normalize Schemes Dataset"| PG
 
-    EligEngine --> DB[("PostgreSQL + pgvector")]
-    SearchService --> DB
-
-    Ingest["Python Ingestion Pipeline (Offline / Scheduled)"] -->|"Fetch & Sync"| MyScheme["myscheme.gov.in (Sitemap / Endpoints)"]
-    Ingest -->|"Normalize Rules & Embeddings"| LLM
-    Ingest -->|"Upsert Schemes, Rules & Vectors"| DB
+    %% Future Phase Extension Seams (Not Implemented in V1)
+    FutureDL["Future: DigiLocker Adapter (PKCE / PDF Upload)"] -.->|"Pre-fills UserProfile"| EligEngine
+    FutureChat["Future: Zero-Login AI Chatbot (System 2 LLM)"] -.->|"Calls Tools"| EligEngine
+    FutureChat -.->|"Calls Search"| SearchService
+    FutureJev["Future: Jev by TypeSafe AI (System One Model)"] -.->|"Fast Routing / Scoring / Noul Checks"| FutureChat
+    FutureJev -.->|"Confidence-Calibrated Rule Tagging"| Ingest
 ```
 
 ---
 
-## 2. Technology Stack & Component Responsibilities
+## 2. Technology Stack (V1)
 
-| Component | Technology | Responsibility |
+| Layer | Choice | Rationale |
 | :--- | :--- | :--- |
-| **Frontend UI** | Next.js (App Router), React, TypeScript, Tailwind CSS | SSR scheme detail pages, directory filters, multi-step wizard, DigiLocker connect/upload UI, floating/full-screen chat |
-| **Application API** | Next.js Route Handlers (`/api/*`) + Zod | Request validation, rate limiting, search APIs, eligibility engine, DigiLocker OAuth/parsers, LLM tool orchestration |
-| **Core Database** | PostgreSQL 16 + `pgvector` | Normalized scheme catalog, structured eligibility rules, document requirements, vector embeddings for RAG |
-| **Data Pipeline** | Python 3.11+ (`httpx`, `beautifulsoup4`, `pydantic`, `psycopg`) | Crawling/importing `myscheme.gov.in`, extracting structured eligibility rules, generating embeddings |
-| **LLM & Embeddings** | Gemini API *(or OpenAI)* | Batch eligibility normalization (offline) + conversational slot-filling & grounded response synthesis (online) |
-| **Security & Sessions** | `HttpOnly` encrypted cookies (`iron-session` / `jose`) + `localStorage` | Ephemeral PKCE/OAuth state on server; anonymous chat & profile state on client |
+| **Frontend** | React 19 + TypeScript + Vite + Tailwind CSS + React Router | Fast SPA UX, strict type safety, crisp responsive styling matching `myscheme.gov.in` |
+| **Backend API** | Node.js + Express + TypeScript + Zod + Helmet + CORS | Clean REST JSON endpoints, strict schema validation, single-language TypeScript domain types |
+| **Database** | PostgreSQL (`pg` driver) | Native `tsvector` weighted Full-Text Search, `TEXT[]` GIN array filtering, range/boolean indexes |
+| **Data Ingestion** | TypeScript CLI (`csv-parse` + `pg`) | Idempotent batch `UPSERT` of ~4,693 real `myscheme.gov.in` scheme records into PostgreSQL |
 
 ---
 
-## 3. Data Ingestion & Normalization Pipeline (`services/ingest`)
-
-### 3.1 Ingestion Stages
-1. **Discovery (`fetch_schemes.py`):**
-   * Reads `myscheme.gov.in` sitemap / public catalog endpoints (and optionally seeds from an existing structured dataset snapshot for rapid bootstrap).
-   * Respects rate limits (configurable concurrency + jitter) and records sync metadata in `sync_runs`.
-   * Extracts raw scheme fields: `slug`, `title`, `ministry`, `department`, `level` (`CENTRAL` / `STATE`), `state_name`, `categories`, `tags`, `brief_description`, `benefits_md`, `eligibility_md`, `exclusions_md`, `application_process_md`, `documents_required[]`, `faqs[]`, `official_url`.
-2. **Rule Normalization (`normalize_rules.py`):**
-   * Uses deterministic regex/keyword parsers + structured LLM extraction (validated with Pydantic) to map `eligibility_md` into typed columns inside `scheme_eligibility_rules`:
-     * Age bounds (`min_age`, `max_age`), `genders[]`, `states[]` (empty/wildcard = all India), `categories[]` (`GENERAL`, `OBC`, `SC`, `ST`, `MINORITY`, `PVTG`), `max_income`, `occupations[]`, `is_student_required`, `education_levels[]`, `requires_disability`, `min_disability_pct`, `requires_bpl`, `residence_types[]` (`URBAN`, `RURAL`).
-   * Preserves un-normalizable conditions (e.g., *"Must have planted 50 saplings"* or *"Landholding under 2 hectares"*) in `unstructured_criteria[]` so the UI knows when to flag `PARTIAL_VERIFY`.
-3. **Document Tag Normalization (`normalize_docs.py`):**
-   * Maps free-text document requirements (e.g., *"Aadhar Card"*, *"UIDAI ID"*, *"Caste Certificate from Tehsildar"*) to canonical `doc_type` codes (`AADHAAR`, `PAN`, `CASTE_CERT`, `INCOME_CERT`, `DOMICILE_CERT`, `MARKSHEET`, `UDID`, `RATION_CARD`, `BANK_PASSBOOK`, `LAND_RECORD`) for DigiLocker Document Readiness matching.
-4. **Vector Embedding (`embed_schemes.py`):**
-   * Splits each scheme into semantic sections (`overview`, `benefits`, `eligibility`, `process_docs`, `faqs`), generates dense embeddings, and stores them in `scheme_embeddings` with an `HNSW` index.
-
----
-
-## 4. Database Schema (PostgreSQL + `pgvector`)
+## 3. PostgreSQL Schema & Indexing (`server/src/db/schema.sql`)
 
 ```mermaid
 erDiagram
-    SCHEMES ||--|| SCHEME_ELIGIBILITY_RULES : "has normalized rules"
-    SCHEMES ||--o{ SCHEME_DOCUMENTS : "requires"
-    SCHEMES ||--o{ SCHEME_EMBEDDINGS : "indexed into"
-    SYNC_RUNS ||--o{ SCHEMES : "updated by"
-
     SCHEMES {
-        uuid id PK
+        serial id PK
         text slug UK
-        text title
-        text level
-        text state_code
+        text name
+        text description
         text ministry
         text department
+        text level
+        text state
         text_array categories
-        text_array benefit_types
-        text application_mode
+        text_array beneficiary_types
+        text benefit_type
+        text_array application_modes
+        text benefits
+        text eligibility_text
+        text application_process
+        text documents_required
+        text apply_url
         text official_url
-        text source_url
-        jsonb content_sections
-        jsonb faqs
+        int eligibility_age_min
+        int eligibility_age_max
+        text eligibility_gender
+        text_array eligibility_caste
+        bigint eligibility_income_max
+        text eligibility_residence
+        text_array eligibility_state
+        boolean eligibility_disability
+        boolean eligibility_bpl
+        boolean is_student_scheme
+        text_array employment_targets
         tsvector search_vector
-        timestamptz last_synced_at
-    }
-
-    SCHEME_ELIGIBILITY_RULES {
-        uuid scheme_id PK_FK
-        int min_age
-        int max_age
-        text_array genders
-        text_array states
-        text_array social_categories
-        text_array occupations
-        text_array education_levels
-        text_array residence_types
-        bigint max_annual_income
-        boolean is_student_only
-        boolean is_pwd_only
-        int min_disability_pct
-        boolean is_bpl_only
-        boolean is_minority_only
-        text_array unstructured_criteria
-        boolean has_unstructured_rules
-    }
-
-    SCHEME_DOCUMENTS {
-        uuid id PK
-        uuid scheme_id FK
-        text canonical_doc_type
-        text display_label
-        text notes
-        boolean is_mandatory
-    }
-
-    SCHEME_EMBEDDINGS {
-        uuid id PK
-        uuid scheme_id FK
-        text section_type
-        text chunk_text
-        vector embedding
+        timestamptz scraped_at
     }
 
     SYNC_RUNS {
-        uuid id PK
+        serial id PK
         timestamptz started_at
         timestamptz finished_at
+        text source
+        int total_ingested
         text status
-        int schemes_processed
-        jsonb errors
+        text notes
     }
 ```
 
 ### Indexing Strategy
-* **Full-Text Search:** `GIN` index on `schemes.search_vector` (weighted `A`: `title`, `B`: `categories/tags/ministry`, `C`: `benefits/eligibility`).
-* **Faceted & Eligibility Filtering:** `GIN` indexes on array columns (`states`, `categories`, `social_categories`, `occupations`, `benefit_types`) and B-tree indexes on `level`, `state_code`, `min_age`, `max_age`, `max_annual_income`.
-* **Vector Similarity:** `HNSW` index (`vector_cosine_ops`) on `scheme_embeddings.embedding`.
+* **Weighted Full-Text Search:** Generated stored `TSVECTOR` column (`A`: `name`, `B`: `ministry + department + state`, `C`: `description + benefits + eligibility_text`) backed by a `GIN` index (`idx_schemes_search_vector`).
+* **Array Facet Indexes:** `GIN` indexes on `categories`, `eligibility_state`, `eligibility_caste`, `application_modes`, and `employment_targets` for instant `@>` and `&&` array overlap queries.
+* **Scalar Filter Indexes:** B-tree indexes on `level`, `state`, `eligibility_gender`, `eligibility_residence`, `eligibility_income_max`, `(eligibility_age_min, eligibility_age_max)`, `eligibility_disability`, `eligibility_bpl`, and `is_student_scheme`.
 
 ---
 
-## 5. Core Engines: Search & Deterministic Eligibility
+## 4. Data Ingestion & Normalization (`server/src/scripts/ingest.ts`)
 
-### 5.1 Hybrid Search Ranking
-When a query string `q` + sidebar facets are submitted to `GET /api/schemes`:
-1. Apply deterministic SQL `WHERE` clauses for all active sidebar facets.
-2. If `q` is present, combine:
-   * PostgreSQL `ts_rank_cd(search_vector, websearch_to_tsquery('english', q))`
-   * Cosine similarity against `scheme_embeddings` (`1 - (embedding <=> query_vec)`)
-3. Fuse rankings via **Reciprocal Rank Fusion (RRF)** so exact acronym matches (e.g., `"PM-KISAN"`, `"NSP"`) and semantic queries (e.g., `"loan for street vendor"`) both surface accurately at the top.
+1. **Source Loading:** Reads the structured `myscheme.gov.in` catalog CSV (`SCHEMES_CSV_PATH` or cached download), parsing ~4,693 Central and State/UT schemes.
+2. **Category Comma Normalization:** Official `myscheme.gov.in` category strings include internal commas without spaces (e.g., `Agriculture,Rural & Environment`, `Banking,Financial Services and Insurance`, `Public Safety,Law & Justice`, `Science, IT & Communications`). The normalizer matches canonical category tokens accurately so categories are never split into fragments.
+3. **Structured Derivation:**
+   * **`level`:** `'Central'` when `state === 'Central'`, otherwise `'State'`.
+   * **`application_modes[]`:** Extracted from `[Online]`, `[Offline]`, `[Online - via CSC]` markers in `application_process`.
+   * **`benefit_type`:** Derived cleanly (`Cash / DBT`, `Scholarship`, `Loan / Credit`, `Insurance`, `Training / Skill`, `In-Kind / Subsidy`).
+   * **`is_student_scheme` & `employment_targets[]`:** Deterministically inferred from `categories`, `beneficiary_type`, `name`, and `eligibility_text` (`Farmer`, `Student`, `Unemployed`, `Entrepreneur / MSME`, `Artisan / Weaver`, `Worker / Labourer`, `Fisherman`).
+   * **Sanitization:** Cleans `"null"` sentinel values, normalizes `<br>` tags into line breaks, and parses JSON arrays (`eligibility_caste`, `eligibility_state`).
+4. **Idempotent Upsert:** Batches rows into PostgreSQL using `ON CONFLICT (slug) DO UPDATE`, tracking run metrics in `sync_runs`.
 
-### 5.2 Shared Deterministic Eligibility Engine (`matchSchemes`)
-Input: `UserProfile` (populated from Manual Form, DigiLocker, or Chatbot Slots):
+---
+
+## 5. Search & Deterministic Eligibility Services
+
+### 5.1 Search & Facet Service (`server/src/services/schemeSearch.ts`)
+* Accepts `q`, `level`, `state`, `category`, `gender`, `caste`, `residence`, `applicationMode`, `disabilityOnly`, `bplOnly`, `studentOnly`, `benefitType`, `sort`, `page`, and `limit`.
+* Combines `websearch_to_tsquery('english', q)` with safe `ILIKE` substring matching on `name` so partial acronyms/titles (e.g., `"PM"`, `"Kisan"`, `"Scholarship"`) always rank accurately.
+* Returns paginated scheme cards plus metadata (`total`, `page`, `totalPages`).
+* `/api/facets` queries aggregated `COUNT(*)` buckets across States, Categories, Levels, Genders, Castes, Application Modes, and Benefit Types for live sidebar counts.
+
+### 5.2 Deterministic Eligibility Engine (`server/src/services/eligibilityEngine.ts`)
+Evaluates a validated `UserProfile`:
 ```ts
-type UserProfile = {
+export interface UserProfileInput {
   age?: number;
-  gender?: "MALE" | "FEMALE" | "TRANSGENDER";
-  state?: string;              // ISO / normalized State-UT code
-  residenceType?: "URBAN" | "RURAL";
-  socialCategory?: "GENERAL" | "OBC" | "SC" | "ST";
-  isMinority?: boolean;
-  isDifferentlyAbled?: boolean;
-  disabilityPct?: number;
-  isBpl?: boolean;
+  gender?: "male" | "female" | "transgender";
+  state?: string;
+  residence?: "rural" | "urban";
+  caste?: "General" | "OBC" | "SC" | "ST";
+  disability?: boolean;
+  bpl?: boolean;
   isStudent?: boolean;
-  educationLevel?: string;
   occupation?: string;
-  annualIncome?: number;       // in INR
-  verifiedDocTypes?: string[]; // From DigiLocker (e.g. ["AADHAAR", "CASTE_CERT"])
-};
+  annualIncome?: number;
+}
 ```
-
-**Evaluation Rules (Null-Safe & Inclusive):**
-* A rule constraint only disqualifies a user if **both** the scheme specifies a restriction **and** the user provided a conflicting value:
-  * *Example:* If `rule.max_annual_income = 250000` and `user.annualIncome = 300000` → `INELIGIBLE` (and flagged as `NEAR_MISS` if within 20%).
-  * If `rule.states` is non-empty and does not include `"ALL_INDIA"` or `user.state` → `INELIGIBLE`.
-  * If `user` hasn't answered an attribute yet (common mid-conversation in Chatbot), do not treat it as failed; instead track it in `missingCheckFields[]` so the UI/Chatbot knows what to ask next!
-* **Classification Buckets:**
-  1. **`ELIGIBLE`:** All structured rules pass AND `has_unstructured_rules === false`.
-  2. **`PARTIAL_VERIFY`:** All structured rules pass, `has_unstructured_rules === true` (returns exact `unstructured_criteria[]` text for user verification).
-  3. **`NEAR_MISS`:** Fails exactly 1 soft/numeric threshold marginally (e.g., income slightly above cap) or requires a single unverified certificate (e.g., UDID).
-* **Document Readiness Score:** Cross-references `user.verifiedDocTypes` against `scheme_documents`:
-  * Computes `readyCount / totalMandatoryCount`, `missingDocs[]`, and `expiryWarnings[]`.
+**Matching Semantics:**
+1. **State & Central Inclusion:** Matches if `'All'` is in `eligibility_state` (Central schemes) **OR** `user.state` matches `eligibility_state` / `state`.
+2. **Age Bounds:** Passes if `eligibility_age_min IS NULL OR age >= eligibility_age_min` AND `eligibility_age_max IS NULL OR age <= eligibility_age_max`.
+3. **Gender:** Passes if `eligibility_gender = 'all'` OR matches `user.gender` (note: if user is `transgender`, `all`-gender schemes match).
+4. **Caste / Social Category:** Passes if `eligibility_caste` is empty (`{}`) OR contains `user.caste`.
+5. **Income Ceiling:** Passes if `eligibility_income_max IS NULL OR annualIncome <= eligibility_income_max`.
+6. **Residence:** Passes if `eligibility_residence = 'both'` OR matches `user.residence`.
+7. **Disability / BPL / Student / Occupation:** Targeted schemes (`eligibility_disability = true`, `eligibility_bpl = true`, `is_student_scheme = true`, non-empty `employment_targets`) require the matching user attribute, while general schemes remain eligible.
+8. **Match Explanation & Relevance Ranking:** Computes `matchedReasons[]` (e.g., `"Central Scheme"`, `"Income within ₹3,00,000 limit"`, `"Eligible for OBC"`, `"Matches State: Gujarat"`) and sorts **State-specific exact matches + targeted matches** alongside **Central matches**.
 
 ---
 
-## 6. DigiLocker Architecture & Privacy Flow
+## 6. Express API Endpoints (V1)
 
-### 6.1 Pluggable Adapter Pattern
-All DigiLocker operations go through a single interface `DigiLockerProvider`:
-* `OfficialApiSetuProvider` (MeriPehchaan OAuth 2.0 + PKCE + API Setu Pull/Issued APIs)
-* `AggregatorSandboxProvider` (Setu / Sandbox.co.in / Decentro / Signzy adapter)
-* `LocalDocumentUploadProvider` (Parses user-uploaded DigiLocker PDFs / Aadhaar XMLs locally)
-* `SimulatorProvider` (Full interactive OAuth & consent simulation with realistic payloads for testing/demos)
+| Method & Path | Description | Validation |
+| :--- | :--- | :--- |
+| `GET /api/health` | PostgreSQL connectivity + total ingested scheme count | — |
+| `GET /api/facets` | Distinct filter options & counts (States, Categories, Castes, Modes, Levels) | — |
+| `GET /api/schemes` | Paginated search + multi-facet filtering + sorting | Zod query schema |
+| `GET /api/schemes/:slug` | Full scheme record (`benefits`, `eligibility_text`, `application_process`, `documents_required`, `apply_url`, `official_url`) | Slug validation |
+| `POST /api/eligibility/match` | Deterministic profile matching + `matchedReasons` + `summary` counts | Zod `UserProfileInput` |
 
-### 6.2 OAuth 2.0 + PKCE + Extraction Sequence
+---
+
+## 7. Future Architecture Specifications (Deferred — Not Implemented in V1)
+
+### 7.1 Future AI Layer: **Jev (TypeSafe AI)** + Conversational System 2 LLM
+Researched for Phase 3 to avoid brittle JSON prompting, hallucinations, and high token latency:
+
+* **What Jev Is:** **Jev** (released September 2026 by **TypeSafe AI**) is a **"System One model"** trained with **Reinforcement Learning for Calibrated Decisions (RLCD)**. Instead of generating prose, Jev evaluates a `State` against typed question primitives (`Choice`, `Score`, `Noul` binary yes/no, `Box`) and returns calibrated probabilities and confidence scores in **~70ms–500ms** (~$0.042/M input tokens, output tokens free).
+* **Two-System Hybrid AI Pipeline (Future Design):**
 
 ```mermaid
-sequenceDiagram
-    actor Citizen
-    participant Web as Next.js Frontend
-    participant API as DigiLocker Adapter API
-    participant DL as DigiLocker / Aggregator OAuth
-    participant Engine as Eligibility & Doc Engine
-
-    Citizen->>Web: Click "Auto-Fill with DigiLocker"
-    Web->>API: GET /api/digilocker/authorize
-    API->>API: Generate PKCE code_verifier & state
-    API-->>Web: Set HttpOnly state cookie + Redirect URL
-    Web->>DL: Redirect to DigiLocker / MeriPehchaan Consent
-    Citizen->>DL: Login (Mobile/Aadhaar + OTP) & Grant Consent
-    DL-->>Web: Callback ?code=...&state=...
-    Web->>API: GET /api/digilocker/callback
-    API->>API: Verify state cookie matches
-    API->>DL: POST /token (code + code_verifier)
-    DL-->>API: Access Token (in-memory only)
-    API->>DL: GET /oauth2/3/xml/eaadhaar & /oauth2/1/files/issued
-    DL-->>API: Signed e-Aadhaar XML + Issued Document URIs
-    API->>DL: Fetch selected Caste/Income/Domicile/UDID XML/PDF
-    API->>API: Extract normalized profile fields + docTypes + issue dates
-    Note over API: Raw Aadhaar & PDFs purged immediately from memory
-    API-->>Web: Return ExtractedProfile + DocReadiness + MissingFields
-    Web->>Engine: POST /api/eligibility/match (with ExtractedProfile)
-    Engine-->>Citizen: Auto-filled schemes + "2 questions left" + Doc Readiness badges
+flowchart LR
+    Msg["Citizen Query / Raw Scheme Text"] --> JevGate["Jev System One Layer (Choice / Noul / Score)"]
+    JevGate -->|"Intent & Slot Route (English)"| Router["Deterministic Router"]
+    JevGate -->|"Unstructured Eligibility Check + Confidence"| Guard["Guardrail Gate"]
+    Router --> EligDB["Express + PostgreSQL Eligibility Engine"]
+    EligDB --> Sys2["System 2 Conversational LLM (Gemini / OpenAI / Multilingual)"]
+    Guard --> Sys2
+    Sys2 -->|"Grounded Citizen Reply + Citations"| Out["Chat Response"]
 ```
 
-### 6.3 Document-to-Profile Mapping Table
+* **Exact Future Responsibilities for Jev:**
+  1. **Offline Data Tagging:** Classify unstructured `eligibility_text` into `Noul` / `Choice` attributes with calibrated confidence (auto-accept >= 0.90, flag < 0.90 for manual review).
+  2. **Chat Routing & Guardrails:** Fast `Choice` routing (`DIRECTORY_SEARCH`, `PROFILE_UPDATE`, `ELIGIBILITY_CHECK`, `DOCUMENT_QUESTION`) and evaluating prose-only eligibility edge cases (`Noul` probability) alongside deterministic SQL checks.
+  3. **Design Constraint Noted:** Jev is natively optimized for **English**; Hindi or regional Indian queries will be normalized/translated upstream by a multilingual System 2 model (or Bhashini) before hitting Jev decision primitives.
 
-| DigiLocker Document (`doctype` / Endpoint) | Extracted Attributes | Target `UserProfile` / Readiness Field |
-| :--- | :--- | :--- |
-| **e-Aadhaar XML** (`/oauth2/3/xml/eaadhaar`) | DOB → `age`, Gender, State/District | `age`, `gender`, `state`, `AADHAAR` |
-| **Caste Certificate** | Category (`SC`/`ST`/`OBC`), Issue Authority | `socialCategory`, `CASTE_CERT` |
-| **Income Certificate** | Annual Family Income, `issueDate` (validity check!) | `annualIncome`, `INCOME_CERT` |
-| **Domicile Certificate** | Resident State | `state`, `DOMICILE_CERT` |
-| **UDID Card** | Disability Status, Percentage | `isDifferentlyAbled`, `disabilityPct`, `UDID` |
-| **Ration Card** | Card Type (`BPL` / `AAY` / `APL`) | `isBpl`, `RATION_CARD` |
-| **CBSE / Univ Marksheet / ABC ID** | Highest Passed / Current Level | `educationLevel`, `MARKSHEET` |
-| **PAN Card** | Verified ID presence (no PAN stored) | `PAN` |
-
-### 6.4 Security & Data Minimization Guardrails
-* **Zero Raw PII Storage:** Aadhaar numbers, raw XML blobs, and certificate PDFs are **never** written to disk or PostgreSQL.
-* **Certificate Freshness Check:** Income certificates older than 12 months (or state-specific validity) trigger a non-blocking `EXPIRY_WARNING` badge without breaking matching.
-* **PKCE + CSRF Protection:** Every OAuth state is single-use with a 10-minute TTL.
-
----
-
-## 7. Zero-Login AI Chatbot Architecture
-
-### 7.1 Design Goals
-* **Zero Login:** Accessible immediately via anonymous browser session (`localStorage` storing `conversationHistory` and `detectedProfile`).
-* **Hybrid Slot-Filling + Deterministic Matching + Grounded RAG:** Never rely on LLM parametric memory for government schemes.
-
-### 7.2 Chat Request Lifecycle
-
-```mermaid
-sequenceDiagram
-    actor Citizen
-    participant ChatUI as Chat Drawer / Page (localStorage)
-    participant ChatAPI as POST /api/chat
-    participant LLM as LLM Orchestrator
-    participant Tools as Deterministic Tools & RAG
-    participant DB as PostgreSQL + pgvector
-
-    Citizen->>ChatUI: "21yo OBC student in Maharashtra, income 1.8L"
-    ChatUI->>ChatAPI: message + currentProfile + recentMessages
-    ChatAPI->>LLM: Send system prompt + tool definitions
-    LLM-->>ChatAPI: ToolCall: update_user_profile(age=21, category=OBC, state=MH, isStudent=true, income=180000)
-    LLM-->>ChatAPI: ToolCall: find_eligible_schemes(profile)
-    ChatAPI->>Tools: Execute matchSchemes(mergedProfile)
-    Tools->>DB: Deterministic SQL eligibility query
-    DB-->>Tools: Top matching schemes + missingCheckFields
-    Tools-->>ChatAPI: Structured scheme results
-    ChatAPI->>LLM: Provide verified DB results + grounding rule
-    LLM-->>ChatAPI: Plain-language answer + scheme slugs + next clarifying question
-    ChatAPI-->>ChatUI: Streamed response + Scheme Cards + updatedProfile
-    ChatUI-->>Citizen: Interactive Scheme Cards + "Open in Directory" button
-```
-
-### 7.3 Chatbot Tool Definitions
-1. `update_user_profile(partialProfile)`: Merges newly stated user attributes into the active session profile.
-2. `find_eligible_schemes(profile, limit, categoryFilter?)`: Calls the deterministic `matchSchemes` engine and returns verified matches + top missing attributes that would refine results.
-3. `get_scheme_details(slug)`: Fetches full eligibility rules, benefits, application steps, exclusions, and documents for a specific scheme.
-4. `search_scheme_knowledge(query, state?, category?)`: Runs hybrid vector + FTS search on `scheme_embeddings` for thematic questions (*"How does DBT work for scholarships?"* or *"schemes for dairy farming"*).
-
-### 7.4 Anti-Hallucination & Safety Guardrails
-* System prompt explicitly restricts output claims to tool responses; responses include clickable `/schemes/[slug]` and `official_url` links.
-* Rate limiting (e.g., sliding window per IP/session token) and max payload limits protect unauthenticated `/api/chat`.
-* Optional bilingual system instructions allow seamless responses in English, Hindi (Devanagari), or Hinglish matching the user's input language.
-
----
-
-## 8. API Endpoint Contract Summary
-
-| Method & Path | Purpose | Auth / Session |
-| :--- | :--- | :--- |
-| `GET /api/schemes` | Hybrid search + faceted filter + pagination | Public |
-| `GET /api/schemes/[slug]` | Full scheme details, documents, FAQs, official URL | Public |
-| `GET /api/facets` | Dynamic counts for States, Categories, Ministries, Benefit Types | Public |
-| `POST /api/eligibility/match` | Deterministic eligibility + near-miss + doc readiness calculation | Public |
-| `GET /api/digilocker/authorize` | Initiates PKCE OAuth flow (or Simulator modal) | Ephemeral OAuth State Cookie |
-| `GET /api/digilocker/callback` | Exchanges code, extracts profile & docTypes transiently, purges raw docs | Ephemeral OAuth State Cookie |
-| `POST /api/digilocker/parse-upload` | Parses user-uploaded DigiLocker PDF/XML locally in memory | Public (Rate-limited) |
-| `POST /api/chat` | Conversational slot-filling + deterministic tools + grounded RAG stream | Public (Rate-limited) |
-| `GET /api/health` | DB, `pgvector`, and scheme sync health check | Public |
-
----
-
-## 9. Deployment & Scalability Notes
-* **Web + API:** Deployable on Vercel, Railway, Fly.io, or Docker Compose.
-* **Database:** Managed PostgreSQL with `pgvector` (Supabase / Neon / RDS) or containerized `pgvector/pgvector:pg16`.
-* **Sync Job:** Cron / GitHub Actions running `services/ingest` weekly (or on-demand) to keep `myscheme.gov.in` catalog fresh without downtime (`UPSERT` transactions).
+### 7.2 Future DigiLocker Integration (Deferred)
+* Pluggable `DigiLockerProvider` (`official` API Setu OAuth 2.0 + PKCE, `aggregator` sandbox, `upload` local PDF/XML parser, `simulator`) feeding verified attributes (`age`, `gender`, `state`, `caste`, `annualIncome`, `disability`, `verifiedDocTypes[]`) transiently into `eligibilityEngine.ts` with zero raw PII persisted in PostgreSQL.
