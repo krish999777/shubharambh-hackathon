@@ -440,6 +440,7 @@ export function ChatAssistant({ compact = false, onCloseDrawer }: ChatAssistantP
         className="flex items-center gap-2 border-t border-slate-200 bg-white p-3"
       >
         <input
+          aria-label="Message to the scheme assistant"
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}

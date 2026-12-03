@@ -14,7 +14,7 @@ export function Footer() {
               <span className="text-lg font-bold">myScheme Directory</span>
             </div>
             <p className="mt-3 text-sm leading-relaxed text-slate-400">
-              A fast, citizen-friendly clone of{" "}
+              An independent directory inspired by{" "}
               <a
                 href="https://www.myscheme.gov.in"
                 target="_blank"
@@ -23,8 +23,7 @@ export function Footer() {
               >
                 myscheme.gov.in
               </a>{" "}
-              aggregating Central &amp; State welfare schemes with structured filters and
-              deterministic eligibility checks.
+              for exploring Central and State welfare schemes.
             </p>
           </div>
 
@@ -77,7 +76,7 @@ export function Footer() {
         </div>
 
         <div className="mt-10 border-t border-slate-800 pt-6 text-xs text-slate-500 flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>Built with React, TypeScript, Express &amp; PostgreSQL</span>
+          <span>© myScheme Directory</span>
           <span>No login required for search or eligibility discovery</span>
         </div>
       </div>

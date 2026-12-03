@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 320" fill="none">
+  <defs>
+    <linearGradient id="sun" x2=".8" y2="1"><stop stop-color="#fff2db"/><stop offset="1" stop-color="#fae5be"/></linearGradient>
+    <linearGradient id="s" x1="0" x2="1" y2=".4"><stop stop-color="#d96820"/><stop offset=".5" stop-color="#ffa644"/><stop offset="1" stop-color="#e77725"/></linearGradient>
+    <linearGradient id="w"><stop stop-color="#e4e4da"/><stop offset=".45" stop-color="#fff"/><stop offset="1" stop-color="#f6f4ec"/></linearGradient>
+    <linearGradient id="g"><stop stop-color="#145e4d"/><stop offset=".55" stop-color="#348861"/><stop offset="1" stop-color="#17654f"/></linearGradient>
+  </defs>
+  <circle cx="276" cy="158" r="139" fill="url(#sun)"/>
+  <g stroke="#d7c9a8" opacity=".65"><circle cx="276" cy="158" r="148" stroke-dasharray="2 7"/><path d="M65 258h392M96 266h323"/></g>
+  <path d="M37 171C152 164 152 43 288 66S444 90 493 47C455 128 377 126 287 112S150 210 37 171Z" fill="url(#s)"/>
+  <path d="M37 171C151 210 158 93 287 112S441 124 493 47C455 159 390 180 288 159S151 259 37 171Z" fill="url(#w)"/>
+  <path d="M37 171C151 259 158 138 288 159S455 159 493 47C456 192 398 232 288 207S145 295 37 171Z" fill="url(#g)"/>
+  <g transform="translate(278 135) rotate(7) scale(.82)" stroke="#233d65" stroke-width="1.4">
+    <circle r="26" stroke-width="2.5"/><circle r="4" fill="#233d65"/>
+      <path d="M0 -4 L0 -25" transform="rotate(0)"/>
+      <path d="M0 -4 L0 -25" transform="rotate(15)"/>
+      <path d="M0 -4 L0 -25" transform="rotate(30)"/>
+      <path d="M0 -4 L0 -25" transform="rotate(45)"/>
+      <path d="M0 -4 L0 -25" transform="rotate(60)"/>
+      <path d="M0 -4 L0 -25" transform="rotate(75)"/>
+      <path d="M0 -4 L0 -25" transform="rotate(90)"/>
+      <path d="M0 -4 L0 -25" transform="rotate(105)"/>
+      <path d="M0 -4 L0 -25" transform="rotate(120)"/>
+      <path d="M0 -4 L0 -25" transform="rotate(135)"/>
+      <path d="M0 -4 L0 -25" transform="rotate(150)"/>
+      <path d="M0 -4 L0 -25" transform="rotate(165)"/>
+      <path d="M0 -4 L0 -25" transform="rotate(180)"/>
+      <path d="M0 -4 L0 -25" transform="rotate(195)"/>
+      <path d="M0 -4 L0 -25" transform="rotate(210)"/>
+      <path d="M0 -4 L0 -25" transform="rotate(225)"/>
+      <path d="M0 -4 L0 -25" transform="rotate(240)"/>
+      <path d="M0 -4 L0 -25" transform="rotate(255)"/>
+      <path d="M0 -4 L0 -25" transform="rotate(270)"/>
+      <path d="M0 -4 L0 -25" transform="rotate(285)"/>
+      <path d="M0 -4 L0 -25" transform="rotate(300)"/>
+      <path d="M0 -4 L0 -25" transform="rotate(315)"/>
+      <path d="M0 -4 L0 -25" transform="rotate(330)"/>
+      <path d="M0 -4 L0 -25" transform="rotate(345)"/>
+  </g>
+</svg>

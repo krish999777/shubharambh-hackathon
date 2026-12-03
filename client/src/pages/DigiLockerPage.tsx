@@ -323,6 +323,7 @@ export function DigiLockerPage() {
                 </p>
                 <input
                   type="text"
+                  aria-label="One-time password"
                   value={simOtp}
                   onChange={(e) => setSimOtp(e.target.value)}
                   className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-mono"

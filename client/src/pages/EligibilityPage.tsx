@@ -263,6 +263,7 @@ export function EligibilityPage() {
                     type="number"
                     min={0}
                     max={120}
+                    aria-label="Age in years"
                     value={form.age ?? ""}
                     onChange={(e) =>
                       updateForm({
@@ -289,10 +290,10 @@ export function EligibilityPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-slate-800 mb-2">
+                <label htmlFor="eligibility-state" className="block text-sm font-semibold text-slate-800 mb-2">
                   Select Your State / Union Territory
                 </label>
-                <select
+                <select id="eligibility-state"
                   value={form.state ?? ""}
                   onChange={(e) => updateForm({ state: e.target.value })}
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none"
@@ -474,10 +475,10 @@ export function EligibilityPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-slate-800 mb-2">
+                <label htmlFor="eligibility-occupation" className="block text-sm font-semibold text-slate-800 mb-2">
                   Occupation / Target Group (Optional)
                 </label>
-                <select
+                <select id="eligibility-occupation"
                   value={form.occupation ?? ""}
                   onChange={(e) => updateForm({ occupation: e.target.value })}
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900"
@@ -514,6 +515,7 @@ export function EligibilityPage() {
                 <input
                   type="number"
                   min={0}
+                  aria-label="Annual family income"
                   step={10000}
                   value={form.annualIncome ?? ""}
                   onChange={(e) =>
@@ -528,10 +530,10 @@ export function EligibilityPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-slate-800 mb-2">
+                <label htmlFor="eligibility-keyword" className="block text-sm font-semibold text-slate-800 mb-2">
                   Optional Keyword (e.g., tractor, scholarship, business, house)
                 </label>
-                <input
+                <input id="eligibility-keyword"
                   type="text"
                   value={form.keyword ?? ""}
                   onChange={(e) => updateForm({ keyword: e.target.value })}

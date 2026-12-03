@@ -75,19 +75,19 @@ export function FilterSidebar({
       <div>
         <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
           State / Union Territory
+          <select
+            value={filters.state ?? ""}
+            onChange={(e) => onChange({ state: e.target.value || undefined, page: 1 })}
+            className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-none"
+          >
+            <option value="">All States &amp; UTs</option>
+            {facets?.states.map((st) => (
+              <option key={st.value} value={st.value}>
+                {st.value} ({st.count})
+              </option>
+            ))}
+          </select>
         </label>
-        <select
-          value={filters.state ?? ""}
-          onChange={(e) => onChange({ state: e.target.value || undefined, page: 1 })}
-          className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-none"
-        >
-          <option value="">All States &amp; UTs</option>
-          {facets?.states.map((st) => (
-            <option key={st.value} value={st.value}>
-              {st.value} ({st.count})
-            </option>
-          ))}
-        </select>
 
         {filters.state && (
           <label className="mt-2 flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
@@ -109,7 +109,7 @@ export function FilterSidebar({
         <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
           Scheme Category
         </h4>
-        <div className="mt-2.5 max-h-56 space-y-1.5 overflow-y-auto pr-1">
+        <div className="directory-filter-list mt-2.5 max-h-56 space-y-1.5 overflow-y-auto pr-1">
           {facets?.categories.map((cat) => {
             const checked = selectedCats.includes(cat.value);
             return (
@@ -140,33 +140,33 @@ export function FilterSidebar({
         <div>
           <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
             Target Gender
+            <select
+              value={filters.gender ?? ""}
+              onChange={(e) => onChange({ gender: e.target.value || undefined, page: 1 })}
+              className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-slate-800"
+            >
+              <option value="">All</option>
+              <option value="female">Female</option>
+              <option value="male">Male</option>
+            </select>
           </label>
-          <select
-            value={filters.gender ?? ""}
-            onChange={(e) => onChange({ gender: e.target.value || undefined, page: 1 })}
-            className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-slate-800"
-          >
-            <option value="">All</option>
-            <option value="female">Female</option>
-            <option value="male">Male</option>
-          </select>
         </div>
 
         <div>
           <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
             Social Category
+            <select
+              value={filters.caste ?? ""}
+              onChange={(e) => onChange({ caste: e.target.value || undefined, page: 1 })}
+              className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-slate-800"
+            >
+              <option value="">All</option>
+              <option value="General">General</option>
+              <option value="OBC">OBC</option>
+              <option value="SC">SC</option>
+              <option value="ST">ST</option>
+            </select>
           </label>
-          <select
-            value={filters.caste ?? ""}
-            onChange={(e) => onChange({ caste: e.target.value || undefined, page: 1 })}
-            className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-slate-800"
-          >
-            <option value="">All</option>
-            <option value="General">General</option>
-            <option value="OBC">OBC</option>
-            <option value="SC">SC</option>
-            <option value="ST">ST</option>
-          </select>
         </div>
       </div>
 
@@ -175,38 +175,38 @@ export function FilterSidebar({
         <div>
           <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
             Residence
+            <select
+              value={filters.residence ?? ""}
+              onChange={(e) =>
+                onChange({ residence: e.target.value || undefined, page: 1 })
+              }
+              className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-slate-800"
+            >
+              <option value="">Both</option>
+              <option value="rural">Rural</option>
+              <option value="urban">Urban</option>
+            </select>
           </label>
-          <select
-            value={filters.residence ?? ""}
-            onChange={(e) =>
-              onChange({ residence: e.target.value || undefined, page: 1 })
-            }
-            className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-slate-800"
-          >
-            <option value="">Both</option>
-            <option value="rural">Rural</option>
-            <option value="urban">Urban</option>
-          </select>
         </div>
 
         <div>
           <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
             Mode
+            <select
+              value={filters.applicationMode ?? ""}
+              onChange={(e) =>
+                onChange({ applicationMode: e.target.value || undefined, page: 1 })
+              }
+              className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-slate-800"
+            >
+              <option value="">All</option>
+              {facets?.applicationModes.map((m) => (
+                <option key={m.value} value={m.value}>
+                  {m.value}
+                </option>
+              ))}
+            </select>
           </label>
-          <select
-            value={filters.applicationMode ?? ""}
-            onChange={(e) =>
-              onChange({ applicationMode: e.target.value || undefined, page: 1 })
-            }
-            className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-slate-800"
-          >
-            <option value="">All</option>
-            {facets?.applicationModes.map((m) => (
-              <option key={m.value} value={m.value}>
-                {m.value}
-              </option>
-            ))}
-          </select>
         </div>
       </div>
 
@@ -214,63 +214,63 @@ export function FilterSidebar({
       <div>
         <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
           Benefit Type
+          <select
+            value={filters.benefitType ?? ""}
+            onChange={(e) =>
+              onChange({ benefitType: e.target.value || undefined, page: 1 })
+            }
+            className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800"
+          >
+            <option value="">All Benefit Types</option>
+            {facets?.benefitTypes.map((b) => (
+              <option key={b.value} value={b.value}>
+                {b.value} ({b.count})
+              </option>
+            ))}
+          </select>
         </label>
-        <select
-          value={filters.benefitType ?? ""}
-          onChange={(e) =>
-            onChange({ benefitType: e.target.value || undefined, page: 1 })
-          }
-          className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800"
-        >
-          <option value="">All Benefit Types</option>
-          {facets?.benefitTypes.map((b) => (
-            <option key={b.value} value={b.value}>
-              {b.value} ({b.count})
-            </option>
-          ))}
-        </select>
       </div>
 
       {/* Occupation / Beneficiary Group */}
       <div>
         <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
           Occupation / Group
+          <select
+            value={filters.occupation ?? ""}
+            onChange={(e) =>
+              onChange({ occupation: e.target.value || undefined, page: 1 })
+            }
+            className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800"
+          >
+            <option value="">All Groups</option>
+            {facets?.occupations.map((occ) => (
+              <option key={occ.value} value={occ.value}>
+                {occ.value} ({occ.count})
+              </option>
+            ))}
+          </select>
         </label>
-        <select
-          value={filters.occupation ?? ""}
-          onChange={(e) =>
-            onChange({ occupation: e.target.value || undefined, page: 1 })
-          }
-          className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800"
-        >
-          <option value="">All Groups</option>
-          {facets?.occupations.map((occ) => (
-            <option key={occ.value} value={occ.value}>
-              {occ.value} ({occ.count})
-            </option>
-          ))}
-        </select>
       </div>
 
       {/* Ministry / Department */}
       <div>
         <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
           Ministry / Department
+          <select
+            value={filters.ministry ?? ""}
+            onChange={(e) =>
+              onChange({ ministry: e.target.value || undefined, page: 1 })
+            }
+            className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800"
+          >
+            <option value="">All Ministries &amp; Departments</option>
+            {facets?.ministries.map((m) => (
+              <option key={m.value} value={m.value}>
+                {m.value} ({m.count})
+              </option>
+            ))}
+          </select>
         </label>
-        <select
-          value={filters.ministry ?? ""}
-          onChange={(e) =>
-            onChange({ ministry: e.target.value || undefined, page: 1 })
-          }
-          className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800"
-        >
-          <option value="">All Ministries &amp; Departments</option>
-          {facets?.ministries.map((m) => (
-            <option key={m.value} value={m.value}>
-              {m.value} ({m.count})
-            </option>
-          ))}
-        </select>
       </div>
 
       {/* Special Toggles */}

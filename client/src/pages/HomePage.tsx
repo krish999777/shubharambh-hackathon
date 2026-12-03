@@ -2,7 +2,6 @@ import { FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowRight,
-  CheckCircle2,
   ClipboardCheck,
   Compass,
   ExternalLink,
@@ -48,40 +47,62 @@ export function HomePage() {
   return (
     <div>
       {/* Hero Section */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-emerald-950 via-emerald-900 to-teal-900 text-white">
-        <div className="absolute inset-0 opacity-15 bg-[radial-gradient(#34d399_1px,transparent_1px)] [background-size:24px_24px]" />
-
-        <div className="relative mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-22">
-          <div className="mx-auto max-w-3xl text-center">
-            <span className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-800/60 px-3.5 py-1 text-xs font-semibold text-emerald-100">
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-300" />
-              Unified Central &amp; State Government Schemes Directory
-            </span>
-
-            <h1 className="mt-5 text-3xl font-extrabold tracking-tight sm:text-5xl">
-              Discover Government Schemes{" "}
-              <span className="text-emerald-300">Built for You</span>
-            </h1>
-
-            <p className="mt-4 text-base text-emerald-100/90 sm:text-lg">
-              Search {facets ? facets.totals.all.toLocaleString() : "4,600+"} verified Central
-              and State/UT welfare schemes, filter by category or location, or answer a few
-              quick questions to check your exact eligibility.
+      <section className="directory-hero">
+        <div className="hero-layout mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div>
+            <p className="hero-kicker">Central and State welfare directory</p>
+            <h1>Government schemes<br /><em>for you.</em></h1>
+            <p className="hero-intro">
+              Explore {facets ? facets.totals.all.toLocaleString() : "4,600+"} welfare schemes
+              across India. Check your eligibility and find out how to apply.
             </p>
-
+            {/* Primary CTAs */}
+            <div className="hero-actions">
+              <Link
+                to="/eligibility"
+                className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-5 py-3.5 text-sm font-bold text-slate-950 shadow-lg transition hover:bg-amber-300"
+              >
+                <Sparkles className="h-4 w-4" />
+                Check eligibility
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link
+                to="/chat"
+                className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-3.5 text-sm font-bold text-slate-950 shadow-lg transition hover:bg-emerald-400"
+              >
+                Ask the assistant
+              </Link>
+              <Link
+                to="/digilocker"
+                className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-5 py-3.5 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/20"
+              >
+                DigiLocker auto-fill
+              </Link>
+              <Link
+                to="/schemes"
+                className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-5 py-3.5 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/20"
+              >
+                Browse directory
+              </Link>
+            </div>
+          </div>
+          <img className="hero-art" src="/tricolour.svg" alt="" />
+          <div className="hero-search">
+            <label htmlFor="home-scheme-search">Search the directory</label>
             {/* Universal Search Bar */}
             <form
               onSubmit={handleHeroSearch}
-              className="mt-8 flex flex-col sm:flex-row items-stretch gap-2.5 rounded-2xl bg-white p-2 shadow-xl"
+              className="flex flex-col gap-3"
             >
               <div className="relative flex-1 flex items-center">
                 <Search className="pointer-events-none absolute left-3.5 h-5 w-5 text-slate-400" />
                 <input
+                  id="home-scheme-search"
                   type="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Enter scheme name, benefit, or keyword (e.g. Scholarship, Farmer)..."
-                  className="w-full rounded-xl bg-transparent py-3 pl-11 pr-4 text-sm sm:text-base text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                  placeholder="Scheme name, benefit or keyword"
+                  className="w-full rounded-xl border border-slate-300 bg-white py-3 pl-11 pr-4 text-sm sm:text-base text-slate-900 placeholder:text-slate-400 focus:outline-none"
                 />
               </div>
               <button
@@ -93,54 +114,25 @@ export function HomePage() {
             </form>
 
             {/* Quick Search Chips */}
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs">
-              <span className="text-emerald-200/80 font-medium">Popular:</span>
+            <div className="popular-searches mt-4 flex flex-wrap items-center gap-2 text-xs">
+              <span className="w-full text-sm font-semibold">Popular searches</span>
               {POPULAR_TAGS.map((tag) => (
                 <Link
                   key={tag}
                   to={`/schemes?q=${encodeURIComponent(tag)}`}
-                  className="rounded-full bg-white/10 px-3 py-1 font-medium text-white hover:bg-white/20 transition"
+                  className="search-tag"
                 >
                   {tag}
                 </Link>
               ))}
             </div>
 
-            {/* Primary CTAs */}
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-              <Link
-                to="/eligibility"
-                className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-5 py-3.5 text-sm font-bold text-slate-950 shadow-lg transition hover:bg-amber-300"
-              >
-                <Sparkles className="h-4 w-4" />
-                Find Schemes (Form)
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-              <Link
-                to="/chat"
-                className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-3.5 text-sm font-bold text-slate-950 shadow-lg transition hover:bg-emerald-400"
-              >
-                Ask AI Assistant (No Login)
-              </Link>
-              <Link
-                to="/digilocker"
-                className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-5 py-3.5 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/20"
-              >
-                DigiLocker Auto-Fill
-              </Link>
-              <Link
-                to="/schemes"
-                className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-5 py-3.5 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/20"
-              >
-                Browse Directory
-              </Link>
-            </div>
           </div>
         </div>
       </section>
 
       {/* Live Metrics Strip */}
-      <section className="mx-auto -mt-8 max-w-6xl px-4 sm:px-6 lg:px-8 relative z-10">
+      <section className="metrics mx-auto mt-6 max-w-7xl px-4 sm:px-6 lg:px-8 relative z-10">
         <div className="grid grid-cols-2 gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-md sm:grid-cols-4 sm:gap-6">
           <div className="text-center">
             <p className="text-2xl sm:text-3xl font-extrabold text-emerald-700">
@@ -182,7 +174,7 @@ export function HomePage() {
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
             <h2 className="text-2xl font-extrabold text-slate-900">
-              Find Schemes Based on Categories
+              Browse by category
             </h2>
             <p className="mt-1 text-sm text-slate-600">
               Explore welfare benefits across all {facets?.categories.length ?? 15} major
@@ -231,11 +223,10 @@ export function HomePage() {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-2xl mx-auto">
             <h2 className="text-2xl font-extrabold text-slate-900">
-              Simple Steps to Find Your Eligible Schemes
+              How to find your scheme
             </h2>
             <p className="mt-2 text-sm text-slate-600">
-              No login required. Browse the directory directly or use our deterministic
-              eligibility questionnaire.
+              Browse the directory or answer a few questions to check your eligibility.
             </p>
           </div>
 
@@ -261,8 +252,7 @@ export function HomePage() {
                 2. Filter &amp; Match Instantly
               </h3>
               <p className="mt-2 text-sm text-slate-600">
-                Our PostgreSQL eligibility engine matches you against Central &amp; State
-                rules and shows why each scheme qualifies.
+                See which Central and State schemes match your details and why.
               </p>
             </div>
 
