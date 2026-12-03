@@ -67,3 +67,18 @@ CREATE INDEX IF NOT EXISTS idx_schemes_benefit_type ON schemes (benefit_type);
 CREATE INDEX IF NOT EXISTS idx_schemes_disability ON schemes (eligibility_disability);
 CREATE INDEX IF NOT EXISTS idx_schemes_bpl ON schemes (eligibility_bpl);
 CREATE INDEX IF NOT EXISTS idx_schemes_student ON schemes (is_student_scheme);
+
+-- Phase 2 upgrades: Semantic RAG embeddings, Jev calibrated enrichments, and ephemeral PKCE state
+ALTER TABLE schemes ADD COLUMN IF NOT EXISTS jev_tags JSONB;
+ALTER TABLE schemes ADD COLUMN IF NOT EXISTS embedding REAL[];
+ALTER TABLE schemes ADD COLUMN IF NOT EXISTS embedding_model TEXT;
+
+CREATE INDEX IF NOT EXISTS idx_schemes_jev_tags ON schemes USING GIN (jev_tags);
+
+CREATE TABLE IF NOT EXISTS digilocker_oauth_states (
+  state TEXT PRIMARY KEY,
+  code_verifier TEXT NOT NULL,
+  mode TEXT NOT NULL DEFAULT 'official',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  expires_at TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '10 minutes')
+);

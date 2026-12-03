@@ -1,5 +1,9 @@
 import { pool } from "../db/pool.js";
 import {
+  evaluateDocumentReadiness,
+  SchemeDocumentReadiness,
+} from "./digilockerService.js";
+import {
   EligibilityInput,
   mapSchemeRowToSummary,
   SchemeRow,
@@ -11,6 +15,7 @@ export interface MatchedSchemeItem extends SchemeSummary {
   isTailored: boolean;
   matchReasons: string[];
   eligibilityPreview: string;
+  documentReadiness?: SchemeDocumentReadiness;
 }
 
 export interface EligibilityResult {
@@ -274,7 +279,8 @@ export async function matchEligibility(input: EligibilityInput): Promise<Eligibi
     pool.query<SchemeRow & { match_score: number }>(
       `SELECT id, slug, name, description, ministry, department, level, state,
               categories, beneficiary_types, application_mode, benefit_type,
-              occupation_tags, is_student_scheme, eligibility_text, apply_url, official_url,
+              occupation_tags, is_student_scheme, eligibility_text, documents_required,
+              apply_url, official_url,
               eligibility_age_min, eligibility_age_max, eligibility_gender,
               eligibility_caste, eligibility_income_max, eligibility_residence,
               eligibility_disability, eligibility_bpl,
@@ -309,6 +315,10 @@ export async function matchEligibility(input: EligibilityInput): Promise<Eligibi
       isTailored,
       matchReasons: reasons,
       eligibilityPreview: preview,
+      documentReadiness: evaluateDocumentReadiness(
+        row.documents_required ?? [],
+        input.verifiedDocTypes ?? []
+      ),
     };
   });
 

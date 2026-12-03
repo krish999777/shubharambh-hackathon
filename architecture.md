@@ -154,41 +154,30 @@ export interface UserProfileInput {
 
 ---
 
-## 6. Express API Endpoints (V1)
+## 6. Express API Endpoints (Full Implementation)
 
 | Method & Path | Description | Validation |
 | :--- | :--- | :--- |
-| `GET /api/health` | PostgreSQL connectivity + total ingested scheme count | — |
+| `GET /api/health` | PostgreSQL connectivity + scheme/embedded/Jev counts + feature flags | — |
 | `GET /api/facets` | Distinct filter options & counts (States, Categories, Castes, Modes, Levels) | — |
 | `GET /api/schemes` | Paginated search + multi-facet filtering + sorting | Zod query schema |
-| `GET /api/schemes/:slug` | Full scheme record (`benefits`, `eligibility_text`, `application_process`, `documents_required`, `apply_url`, `official_url`) | Slug validation |
-| `POST /api/eligibility/match` | Deterministic profile matching + `matchedReasons` + `summary` counts | Zod `UserProfileInput` |
+| `GET /api/schemes/:slug` | Full scheme record + related schemes | Slug validation |
+| `POST /api/eligibility/match` | Deterministic profile matching + `matchReasons` + `documentReadiness` | Zod `EligibilityInputSchema` |
+| `POST /api/chat` | Gemini 4 Hydrogen zero-login chat + Jev router + hybrid RAG tools | Rate-limited Zod schema |
+| `GET /api/digilocker/status` | DigiLocker configuration status & simulator personas | — |
+| `GET /api/digilocker/authorize` | Official MeriPehchaan OAuth 2.0 + PKCE authorize redirect (or 503 if unconfigured) | — |
+| `GET /api/digilocker/callback` | Official OAuth callback token exchange & ephemeral doc parsing | PKCE `state` verification |
+| `POST /api/digilocker/parse-upload` | Ephemeral in-memory DigiLocker PDF/XML extraction | Multer 8MB / 5 files limit |
+| `POST /api/digilocker/simulate` | Interactive DigiLocker OAuth simulator extraction | Zod persona schema |
 
 ---
 
-## 7. Future Architecture Specifications (Deferred — Not Implemented in V1)
+## 7. AI, Jev & DigiLocker Architecture (Implemented)
 
-### 7.1 Future AI Layer: **Jev (TypeSafe AI)** + Conversational System 2 LLM
-Researched for Phase 3 to avoid brittle JSON prompting, hallucinations, and high token latency:
+### 7.1 Hybrid AI Layer: **Jev (TypeSafe AI)** + **Gemini 4 Hydrogen** (`gemini-4-hydrogen`) + **Hybrid Vector RAG**
+* **Jev System One (`~typesafe/jev-latest` via OpenRouter `/api/alpha/decisions`):** Runs calibrated `Choice`, `Score`, and `Noul` evaluations for offline batch scheme tagging (`jev_tags` JSONB), sub-500ms online chat intent/profile routing, and post-response English grounding checks.
+* **Gemini 4 Hydrogen (`@google/genai` with `ThinkingLevel.MEDIUM`):** Handles multi-turn tool calling (`update_user_profile`, `find_eligible_schemes`, `search_scheme_knowledge`, `get_scheme_details`) while preserving `thoughtSignature` metadata across rounds.
+* **Hybrid RAG (`gemini-embedding-001` 768-dim stored in PostgreSQL `REAL[]`):** Combines cosine similarity across embedded schemes with PostgreSQL `tsvector` + `pg_trgm` lexical candidates.
 
-* **What Jev Is:** **Jev** (released September 2026 by **TypeSafe AI**) is a **"System One model"** trained with **Reinforcement Learning for Calibrated Decisions (RLCD)**. Instead of generating prose, Jev evaluates a `State` against typed question primitives (`Choice`, `Score`, `Noul` binary yes/no, `Box`) and returns calibrated probabilities and confidence scores in **~70ms–500ms** (~$0.042/M input tokens, output tokens free).
-* **Two-System Hybrid AI Pipeline (Future Design):**
-
-```mermaid
-flowchart LR
-    Msg["Citizen Query / Raw Scheme Text"] --> JevGate["Jev System One Layer (Choice / Noul / Score)"]
-    JevGate -->|"Intent & Slot Route (English)"| Router["Deterministic Router"]
-    JevGate -->|"Unstructured Eligibility Check + Confidence"| Guard["Guardrail Gate"]
-    Router --> EligDB["Express + PostgreSQL Eligibility Engine"]
-    EligDB --> Sys2["System 2 Conversational LLM (Gemini / OpenAI / Multilingual)"]
-    Guard --> Sys2
-    Sys2 -->|"Grounded Citizen Reply + Citations"| Out["Chat Response"]
-```
-
-* **Exact Future Responsibilities for Jev:**
-  1. **Offline Data Tagging:** Classify unstructured `eligibility_text` into `Noul` / `Choice` attributes with calibrated confidence (auto-accept >= 0.90, flag < 0.90 for manual review).
-  2. **Chat Routing & Guardrails:** Fast `Choice` routing (`DIRECTORY_SEARCH`, `PROFILE_UPDATE`, `ELIGIBILITY_CHECK`, `DOCUMENT_QUESTION`) and evaluating prose-only eligibility edge cases (`Noul` probability) alongside deterministic SQL checks.
-  3. **Design Constraint Noted:** Jev is natively optimized for **English**; Hindi or regional Indian queries will be normalized/translated upstream by a multilingual System 2 model (or Bhashini) before hitting Jev decision primitives.
-
-### 7.2 Future DigiLocker Integration (Deferred)
-* Pluggable `DigiLockerProvider` (`official` API Setu OAuth 2.0 + PKCE, `aggregator` sandbox, `upload` local PDF/XML parser, `simulator`) feeding verified attributes (`age`, `gender`, `state`, `caste`, `annualIncome`, `disability`, `verifiedDocTypes[]`) transiently into `eligibilityEngine.ts` with zero raw PII persisted in PostgreSQL.
+### 7.2 3-Mode DigiLocker Adapter (`official` / `upload` / `simulator`)
+* Pluggable architecture supporting Official MeriPehchaan OAuth 2.0 + PKCE (`digilocker_oauth_states` table), Real DigiLocker PDF/XML Upload (`pdf-parse` + `fast-xml-parser`), and Interactive OAuth Simulator—parsing attributes transiently in memory with zero raw Aadhaar UIDs or PDFs persisted, and evaluating per-scheme **Document Readiness**.

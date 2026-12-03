@@ -16,13 +16,13 @@ Build a fast, faithful, citizen-first clone of **`myscheme.gov.in`** housing the
 
 | Capability | Status | Details |
 | :--- | :---: | :--- |
-| **Full Scheme Directory (~4,693 `myscheme.gov.in` schemes)** | **V1 (Implementing Now)** | Central + State/UT schemes ingested into PostgreSQL |
-| **Full-Text Search & Multi-Faceted Filtering** | **V1 (Implementing Now)** | PostgreSQL `tsvector` + State, Category, Level, Gender, Caste, Residence, Disability, BPL, Mode filters |
-| **Scheme Detail View** | **V1 (Implementing Now)** | Overview, Benefits, Eligibility, Application Process, Documents Required, Official Apply Link |
-| **Multi-Step Eligibility Form ("Find Schemes for You")** | **V1 (Implementing Now)** | Guided wizard matching Age, Gender, State, Residence, Category, Disability, BPL, Student, Occupation, Income |
-| **DigiLocker OAuth / PDF Upload & Document Readiness** | *Deferred (Future Phase)* | Pluggable adapter (`Official/Aggregator PKCE + PDF Upload + Simulator`) |
-| **Zero-Login Conversational AI Chatbot** | *Deferred (Future Phase)* | Natural language slot-filling + grounded RAG assistant |
-| **Jev (TypeSafe AI System One Model)** | *Deferred (Future Phase)* | Sub-500ms structured `Choice`/`Score`/`Noul` classification, routing & guardrails |
+| **Full Scheme Directory (4,693 `myscheme.gov.in` schemes)** | **Implemented** | Central + State/UT schemes ingested into PostgreSQL |
+| **Full-Text & Fuzzy Search + Multi-Faceted Filtering** | **Implemented** | PostgreSQL `tsvector` + `pg_trgm` + State, Category, Level, Gender, Caste, Residence, Disability, BPL, Mode filters |
+| **Scheme Detail View** | **Implemented** | Overview, Benefits, Eligibility, Application Process, Interactive Documents Checklist, Official Apply Link |
+| **Multi-Step Eligibility Form ("Find Schemes for You")** | **Implemented** | Guided wizard + Document Readiness badges |
+| **DigiLocker Auto-Fill & Document Readiness** | **Implemented (3-Mode)** | Official PKCE OAuth (requires API Setu entity creds), Real PDF/XML Upload Parser (live now), & Interactive OAuth Simulator (live now) |
+| **Zero-Login Conversational AI Chatbot (`gemini-4-hydrogen`)** | **Implemented** | Natural language slot-filling + deterministic SQL eligibility + `gemini-embedding-001` hybrid RAG |
+| **Jev (`~typesafe/jev-latest` via OpenRouter)** | **Implemented** | Calibrated `Choice`/`Score`/`Noul` batch enrichment, fast chat intent routing, and response grounding guardrails |
 
 ---
 

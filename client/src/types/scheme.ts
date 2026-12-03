@@ -9,6 +9,13 @@ export interface EligibilitySummary {
   bpl: boolean;
 }
 
+export interface SchemeDocumentReadiness {
+  totalChecked: number;
+  readyCount: number;
+  readyDocs: string[];
+  missingDocs: string[];
+}
+
 export interface SchemeSummary {
   id: number;
   slug: string;
@@ -117,6 +124,7 @@ export interface EligibilityInput {
   applicationMode?: string;
   keyword?: string;
   onlyTailored: boolean;
+  verifiedDocTypes?: string[];
   page: number;
   limit: number;
 }
@@ -126,6 +134,7 @@ export interface MatchedSchemeItem extends SchemeSummary {
   isTailored: boolean;
   matchReasons: string[];
   eligibilityPreview: string;
+  documentReadiness?: SchemeDocumentReadiness;
 }
 
 export interface EligibilityResponse {
@@ -139,4 +148,98 @@ export interface EligibilityResponse {
     state: number;
     categories: FacetBucket[];
   };
+}
+
+export interface ChatTurnMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export interface ChatProfileState {
+  age?: number;
+  gender?: "male" | "female" | "transgender";
+  state?: string;
+  includeCentral?: boolean;
+  residence?: "rural" | "urban";
+  caste?: "General" | "OBC" | "SC" | "ST";
+  disability?: boolean;
+  bpl?: boolean;
+  isStudent?: boolean;
+  occupation?: string;
+  annualIncome?: number;
+  verifiedDocTypes?: string[];
+}
+
+export interface JevQueryRouting {
+  enabled: boolean;
+  model: string | null;
+  latencyMs: number;
+  intent: string;
+  intentConfidence: number;
+  mentionsProfileAttributesProb: number;
+  isEnglishProb: number;
+  specificityLevel: string | null;
+  fallbackUsed: boolean;
+}
+
+export interface JevGroundingResult {
+  enabled: boolean;
+  groundedProb: number | null;
+  latencyMs: number;
+}
+
+export interface ChatResponsePayload {
+  reply: string;
+  updatedProfile: ChatProfileState;
+  recommendedSchemes: Array<
+    SchemeSummary & {
+      matchReasons?: string[];
+      benefitsPreview?: string;
+    }
+  >;
+  jevRouting: JevQueryRouting;
+  jevGrounding: JevGroundingResult;
+  toolsUsed: string[];
+  modelUsed: string;
+}
+
+export interface DigiLockerStatusResponse {
+  mode: "official" | "simulator" | "upload";
+  officialConfigured: boolean;
+  authorizeUrl: string;
+  redirectUri: string;
+  officialStatusNote: string;
+  simulatorPersonas: Array<{
+    id: string;
+    title: string;
+    subtitle: string;
+  }>;
+}
+
+export interface ParsedDocumentSummary {
+  fileName: string;
+  docType: string;
+  label: string;
+  extractedFields: string[];
+  issueDate?: string | null;
+  warning?: string | null;
+}
+
+export interface DigiLockerExtractionResult {
+  extractedProfile: {
+    age?: number;
+    gender?: "male" | "female" | "transgender";
+    state?: string;
+    residence?: "rural" | "urban";
+    caste?: "General" | "OBC" | "SC" | "ST";
+    annualIncome?: number;
+    disability?: boolean;
+    bpl?: boolean;
+    isStudent?: boolean;
+  };
+  verifiedDocTypes: string[];
+  documents: ParsedDocumentSummary[];
+  warnings: string[];
+  missingSuggestedFields: string[];
+  fieldSources: Record<string, string>;
 }

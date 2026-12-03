@@ -59,6 +59,7 @@ export const EligibilityInputSchema = z.object({
   applicationMode: z.string().trim().max(80).optional(),
   keyword: z.string().trim().max(150).optional(),
   onlyTailored: z.boolean().default(false),
+  verifiedDocTypes: z.array(z.string().trim().max(40)).optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(50).default(12),
 });
