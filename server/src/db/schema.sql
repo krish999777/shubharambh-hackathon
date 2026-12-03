@@ -111,3 +111,20 @@ CREATE TABLE IF NOT EXISTS user_profiles (
 
 CREATE INDEX IF NOT EXISTS idx_user_sessions_user ON user_sessions (user_id);
 CREATE INDEX IF NOT EXISTS idx_user_documents_user ON user_documents (user_id);
+
+CREATE TABLE IF NOT EXISTS scheme_translations (
+  scheme_id INTEGER NOT NULL REFERENCES schemes(id) ON DELETE CASCADE,
+  lang TEXT NOT NULL CHECK (lang IN ('hi', 'mr')),
+  name TEXT NOT NULL DEFAULT '',
+  description TEXT NOT NULL DEFAULT '',
+  ministry TEXT,
+  department TEXT,
+  benefits TEXT NOT NULL DEFAULT '',
+  eligibility_text TEXT NOT NULL DEFAULT '',
+  application_process TEXT NOT NULL DEFAULT '',
+  documents_required TEXT[] NOT NULL DEFAULT '{}',
+  documents_required_raw TEXT NOT NULL DEFAULT '',
+  is_full BOOLEAN NOT NULL DEFAULT FALSE,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (scheme_id, lang)
+);

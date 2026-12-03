@@ -1,10 +1,22 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Filter, Search, X } from "lucide-react";
-import { fetchFacets, fetchSchemes } from "../api/client";
+import { fetchFacets, fetchSchemes, translateSchemeSummaries } from "../api/client";
 import { FilterSidebar } from "../components/FilterSidebar";
 import { Pagination } from "../components/Pagination";
 import { SchemeCard } from "../components/SchemeCard";
+import { useLanguage } from "../context/LanguageContext";
+import {
+  tBenefit,
+  tCaste,
+  tCategory,
+  tGender,
+  tLevel,
+  tMode,
+  tOccupation,
+  tResidence,
+  tState,
+} from "../i18n/taxonomies";
 import {
   FacetsResponse,
   SchemeListParams,
@@ -68,6 +80,7 @@ function buildSearchParamsFromFilters(f: SchemeListParams): URLSearchParams {
 }
 
 export function SchemesDirectoryPage() {
+  const { language, t } = useLanguage();
   const [searchParams, setSearchParams] = useSearchParams();
   const filters = useMemo(
     () => parseFiltersFromSearchParams(searchParams),
@@ -78,6 +91,7 @@ export function SchemesDirectoryPage() {
   const [facets, setFacets] = useState<FacetsResponse | null>(null);
   const [results, setResults] = useState<SchemeListResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [translatingCards, setTranslatingCards] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
@@ -95,26 +109,63 @@ export function SchemesDirectoryPage() {
     let cancelled = false;
     setLoading(true);
     setError(null);
+    setTranslatingCards(false);
 
-    fetchSchemes(filters)
-      .then((data) => {
-        if (!cancelled) {
-          setResults(data);
+    fetchSchemes({ ...filters, lang: language })
+      .then(async (data) => {
+        if (cancelled) return;
+        setResults(data);
+        setLoading(false);
+
+        if (language === "hi" || language === "mr") {
+          const untranslatedSlugs = data.items
+            .filter((item) => !item.isTranslated)
+            .map((item) => item.slug);
+
+          if (untranslatedSlugs.length > 0) {
+            setTranslatingCards(true);
+            try {
+              const map = await translateSchemeSummaries(untranslatedSlugs, language);
+              if (!cancelled && Object.keys(map).length > 0) {
+                setResults((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        items: prev.items.map((item) => {
+                          const tr = map[item.slug];
+                          return tr
+                            ? {
+                                ...item,
+                                name: tr.name,
+                                description: tr.description || item.description,
+                                ministry: tr.ministry ?? item.ministry,
+                                isTranslated: true,
+                              }
+                            : item;
+                        }),
+                      }
+                    : prev
+                );
+              }
+            } catch (err) {
+              console.warn("Card batch translation failed:", err);
+            } finally {
+              if (!cancelled) setTranslatingCards(false);
+            }
+          }
         }
       })
       .catch((err: unknown) => {
         if (!cancelled) {
           setError(err instanceof Error ? err.message : "Failed to load schemes");
+          setLoading(false);
         }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
       });
 
     return () => {
       cancelled = true;
     };
-  }, [filters]);
+  }, [filters, language]);
 
   const updateFilters = (patch: Partial<SchemeListParams>) => {
     const merged: SchemeListParams = { ...filters, ...patch };
@@ -135,25 +186,25 @@ export function SchemesDirectoryPage() {
   const activeChips: Array<{ label: string; onClear: () => void }> = [];
   if (filters.q) {
     activeChips.push({
-      label: `Search: "${filters.q}"`,
+      label: `${t.directory.chipSearch}: "${filters.q}"`,
       onClear: () => updateFilters({ q: undefined, page: 1 }),
     });
   }
   if (filters.level) {
     activeChips.push({
-      label: `Level: ${filters.level}`,
+      label: `${t.directory.chipLevel}: ${tLevel(filters.level, language)}`,
       onClear: () => updateFilters({ level: undefined, page: 1 }),
     });
   }
   if (filters.state) {
     activeChips.push({
-      label: `State: ${filters.state}`,
+      label: `${t.directory.chipState}: ${tState(filters.state, language)}`,
       onClear: () => updateFilters({ state: undefined, page: 1 }),
     });
   }
   for (const cat of filters.category ?? []) {
     activeChips.push({
-      label: cat,
+      label: tCategory(cat, language),
       onClear: () =>
         updateFilters({
           category: (filters.category ?? []).filter((c) => c !== cat),
@@ -163,61 +214,61 @@ export function SchemesDirectoryPage() {
   }
   if (filters.ministry) {
     activeChips.push({
-      label: `Ministry: ${filters.ministry}`,
+      label: `${t.directory.chipMinistry}: ${filters.ministry}`,
       onClear: () => updateFilters({ ministry: undefined, page: 1 }),
     });
   }
   if (filters.gender) {
     activeChips.push({
-      label: `Gender: ${filters.gender}`,
+      label: `${t.directory.chipGender}: ${tGender(filters.gender, language)}`,
       onClear: () => updateFilters({ gender: undefined, page: 1 }),
     });
   }
   if (filters.caste) {
     activeChips.push({
-      label: `Category: ${filters.caste}`,
+      label: `${t.directory.chipCategory}: ${tCaste(filters.caste, language)}`,
       onClear: () => updateFilters({ caste: undefined, page: 1 }),
     });
   }
   if (filters.residence) {
     activeChips.push({
-      label: `Residence: ${filters.residence}`,
+      label: `${t.directory.chipResidence}: ${tResidence(filters.residence, language)}`,
       onClear: () => updateFilters({ residence: undefined, page: 1 }),
     });
   }
   if (filters.applicationMode) {
     activeChips.push({
-      label: `Mode: ${filters.applicationMode}`,
+      label: `${t.directory.chipMode}: ${tMode(filters.applicationMode, language)}`,
       onClear: () => updateFilters({ applicationMode: undefined, page: 1 }),
     });
   }
   if (filters.benefitType) {
     activeChips.push({
-      label: `Benefit: ${filters.benefitType}`,
+      label: `${t.directory.chipBenefit}: ${tBenefit(filters.benefitType, language)}`,
       onClear: () => updateFilters({ benefitType: undefined, page: 1 }),
     });
   }
   if (filters.occupation) {
     activeChips.push({
-      label: `Group: ${filters.occupation}`,
+      label: `${t.directory.chipGroup}: ${tOccupation(filters.occupation, language)}`,
       onClear: () => updateFilters({ occupation: undefined, page: 1 }),
     });
   }
   if (filters.disability) {
     activeChips.push({
-      label: "Differently Abled",
+      label: t.directory.chipDisability,
       onClear: () => updateFilters({ disability: undefined, page: 1 }),
     });
   }
   if (filters.bpl) {
     activeChips.push({
-      label: "BPL",
+      label: t.directory.chipBpl,
       onClear: () => updateFilters({ bpl: undefined, page: 1 }),
     });
   }
   if (filters.student) {
     activeChips.push({
-      label: "Student Focus",
+      label: t.directory.chipStudent,
       onClear: () => updateFilters({ student: undefined, page: 1 }),
     });
   }
@@ -226,11 +277,9 @@ export function SchemesDirectoryPage() {
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <div className="mb-6">
         <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
-          Government Schemes Directory
+          {t.directory.title}
         </h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Search and filter across Central and State/UT schemes.
-        </p>
+        <p className="mt-1 text-sm text-slate-600">{t.directory.subtitle}</p>
       </div>
 
       {/* Top Search & Sort Bar */}
@@ -239,11 +288,11 @@ export function SchemesDirectoryPage() {
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
             <input
-              aria-label="Search the directory"
+              aria-label={t.home.searchHeading}
               type="search"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Search by scheme title, benefit, keyword, ministry..."
+              placeholder={t.directory.searchPlaceholder}
               className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none"
             />
           </div>
@@ -251,7 +300,7 @@ export function SchemesDirectoryPage() {
             type="submit"
             className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 cursor-pointer"
           >
-            Search
+            {t.common.search}
           </button>
         </form>
 
@@ -262,7 +311,7 @@ export function SchemesDirectoryPage() {
             className="lg:hidden inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold text-slate-700"
           >
             <Filter className="h-4 w-4" />
-            Filters {activeChips.length > 0 ? `(${activeChips.length})` : ""}
+            {t.directory.filtersBtn} {activeChips.length > 0 ? `(${activeChips.length})` : ""}
           </button>
 
           <select
@@ -276,9 +325,9 @@ export function SchemesDirectoryPage() {
             className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-medium text-slate-700"
             aria-label="Sort schemes"
           >
-            <option value="relevance">Sort: Relevance</option>
-            <option value="name_asc">Sort: Name (A–Z)</option>
-            <option value="name_desc">Sort: Name (Z–A)</option>
+            <option value="relevance">{t.directory.sortRelevance}</option>
+            <option value="name_asc">{t.directory.sortNameAsc}</option>
+            <option value="name_desc">{t.directory.sortNameDesc}</option>
           </select>
         </div>
       </div>
@@ -301,19 +350,26 @@ export function SchemesDirectoryPage() {
         <div className="lg:col-span-8 xl:col-span-9">
           {/* Active Chips + Count */}
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm font-medium text-slate-600">
-              {loading ? (
-                "Searching schemes..."
-              ) : (
-                <>
-                  Found{" "}
-                  <span className="font-bold text-slate-900">
-                    {(results?.total ?? 0).toLocaleString()}
-                  </span>{" "}
-                  matching schemes
-                </>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-sm font-medium text-slate-600">
+                {loading ? (
+                  t.directory.searching
+                ) : (
+                  <>
+                    {t.directory.foundPrefix}{" "}
+                    <span className="font-bold text-slate-900">
+                      {(results?.total ?? 0).toLocaleString()}
+                    </span>{" "}
+                    {t.directory.foundSuffix}
+                  </>
+                )}
+              </p>
+              {translatingCards && (
+                <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700 border border-indigo-200">
+                  {t.directory.translatingCards}
+                </span>
               )}
-            </p>
+            </div>
 
             {activeChips.length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5">
@@ -333,7 +389,7 @@ export function SchemesDirectoryPage() {
                   onClick={resetFilters}
                   className="text-xs font-semibold text-slate-500 hover:text-slate-800 underline ml-1 cursor-pointer"
                 >
-                  Clear all
+                  {t.directory.clearAll}
                 </button>
               </div>
             )}
@@ -376,18 +432,14 @@ export function SchemesDirectoryPage() {
             </>
           ) : (
             <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center">
-              <p className="text-lg font-bold text-slate-900">
-                No schemes matched your current filters
-              </p>
-              <p className="mt-1 text-sm text-slate-600">
-                Try broadening your search terms or clearing some sidebar filters.
-              </p>
+              <p className="text-lg font-bold text-slate-900">{t.directory.emptyTitle}</p>
+              <p className="mt-1 text-sm text-slate-600">{t.directory.emptyDesc}</p>
               <button
                 type="button"
                 onClick={resetFilters}
                 className="mt-5 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 cursor-pointer"
               >
-                Reset All Filters
+                {t.directory.resetAllFilters}
               </button>
             </div>
           )}
@@ -403,7 +455,7 @@ export function SchemesDirectoryPage() {
           />
           <div className="relative ml-auto h-full w-full max-w-sm overflow-y-auto bg-slate-50 p-4 shadow-xl">
             <div className="mb-3 flex items-center justify-between">
-              <span className="font-bold text-slate-900">Filters</span>
+              <span className="font-bold text-slate-900">{t.directory.filtersBtn}</span>
               <button
                 type="button"
                 onClick={() => setMobileFiltersOpen(false)}

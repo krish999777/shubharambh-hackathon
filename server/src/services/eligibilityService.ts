@@ -6,10 +6,16 @@ import {
   UserDocumentItem,
 } from "./documentService.js";
 import {
+  getCachedTranslationsForIds,
+  isTranslatableLanguage,
+  resolveEnglishSearchQuery,
+} from "./translationService.js";
+import {
   EligibilityInput,
   mapSchemeRowToSummary,
   SchemeRow,
   SchemeSummary,
+  SupportedLanguage,
 } from "../types/scheme.js";
 
 export interface MatchedSchemeItem extends SchemeSummary {
@@ -39,7 +45,8 @@ export interface EligibilityResult {
  */
 export function buildMatchReasons(
   scheme: SchemeSummary,
-  input: EligibilityInput
+  input: EligibilityInput,
+  lang: SupportedLanguage = "en"
 ): { reasons: string[]; score: number; isTailored: boolean } {
   const reasons: string[] = [];
   let score = 0;
@@ -47,11 +54,23 @@ export function buildMatchReasons(
 
   if (input.state) {
     if (scheme.state === input.state) {
-      reasons.push(`${input.state} State Scheme`);
+      reasons.push(
+        lang === "hi"
+          ? `${input.state} राज्य योजना`
+          : lang === "mr"
+            ? `${input.state} राज्य योजना`
+            : `${input.state} State Scheme`
+      );
       score += 25;
       isTailored = true;
     } else if (scheme.level === "Central") {
-      reasons.push("All-India Central Scheme");
+      reasons.push(
+        lang === "hi"
+          ? "अखिल भारतीय केंद्रीय योजना"
+          : lang === "mr"
+            ? "अखिल भारतीय केंद्र सरकार योजना"
+            : "All-India Central Scheme"
+      );
       score += 10;
     }
   }
@@ -61,7 +80,13 @@ export function buildMatchReasons(
     if (ageMin !== null || ageMax !== null) {
       const minLabel = ageMin ?? 0;
       const maxLabel = ageMax ?? "100+";
-      reasons.push(`Age ${minLabel}–${maxLabel} yrs`);
+      reasons.push(
+        lang === "hi"
+          ? `आयु ${minLabel}–${maxLabel} वर्ष`
+          : lang === "mr"
+            ? `वय ${minLabel}–${maxLabel} वर्षे`
+            : `Age ${minLabel}–${maxLabel} yrs`
+      );
       score += 15;
       isTailored = true;
     }
@@ -69,52 +94,113 @@ export function buildMatchReasons(
 
   if (input.gender) {
     if (scheme.eligibilitySummary.gender.toLowerCase() === input.gender.toLowerCase()) {
-      reasons.push(`Targeted for ${input.gender}`);
+      const genderWord =
+        lang === "hi"
+          ? input.gender === "female"
+            ? "महिलाओं"
+            : input.gender === "male"
+              ? "पुरुषों"
+              : "ट्रांसजेंडर"
+          : lang === "mr"
+            ? input.gender === "female"
+              ? "महिलांसाठी"
+              : input.gender === "male"
+                ? "पुरुषांसाठी"
+                : "तृतीयपंथीयांसाठी"
+            : input.gender;
+      reasons.push(
+        lang === "hi"
+          ? `${genderWord} के लिए लक्षित`
+          : lang === "mr"
+            ? `${genderWord} विशेष योजना`
+            : `Targeted for ${input.gender}`
+      );
       score += 18;
       isTailored = true;
     }
   }
 
   if (input.caste && scheme.eligibilitySummary.caste.includes(input.caste)) {
-    reasons.push(`Category: ${input.caste}`);
+    reasons.push(
+      lang === "hi"
+        ? `श्रेणी: ${input.caste}`
+        : lang === "mr"
+          ? `प्रवर्ग: ${input.caste}`
+          : `Category: ${input.caste}`
+    );
     score += 16;
     isTailored = true;
   }
 
   if (input.residence && scheme.eligibilitySummary.residence.toLowerCase() === input.residence) {
-    reasons.push(`${input.residence === "rural" ? "Rural" : "Urban"} residents`);
+    reasons.push(
+      lang === "hi"
+        ? `${input.residence === "rural" ? "ग्रामीण" : "शहरी"} निवासी`
+        : lang === "mr"
+          ? `${input.residence === "rural" ? "ग्रामीण" : "शहरी"} रहिवासी`
+          : `${input.residence === "rural" ? "Rural" : "Urban"} residents`
+    );
     score += 12;
     isTailored = true;
   }
 
   if (input.annualIncome !== undefined && scheme.eligibilitySummary.incomeMax !== null) {
+    const formatted = scheme.eligibilitySummary.incomeMax.toLocaleString("en-IN");
     reasons.push(
-      `Income limit ≤ ₹${scheme.eligibilitySummary.incomeMax.toLocaleString("en-IN")}`
+      lang === "hi"
+        ? `आय सीमा ≤ ₹${formatted}`
+        : lang === "mr"
+          ? `उत्पन्न मर्यादा ≤ ₹${formatted}`
+          : `Income limit ≤ ₹${formatted}`
     );
     score += 14;
     isTailored = true;
   }
 
   if (input.disability && scheme.eligibilitySummary.disability) {
-    reasons.push("Differently Abled Support");
+    reasons.push(
+      lang === "hi"
+        ? "दिव्यांग सहायता"
+        : lang === "mr"
+          ? "दिव्यांग सहाय्य"
+          : "Differently Abled Support"
+    );
     score += 22;
     isTailored = true;
   }
 
   if (input.bpl && scheme.eligibilitySummary.bpl) {
-    reasons.push("BPL Priority Scheme");
+    reasons.push(
+      lang === "hi"
+        ? "BPL प्राथमिकता योजना"
+        : lang === "mr"
+          ? "BPL प्राधान्य योजना"
+          : "BPL Priority Scheme"
+    );
     score += 20;
     isTailored = true;
   }
 
   if (input.isStudent && scheme.isStudentScheme) {
-    reasons.push("Student / Education Benefit");
+    reasons.push(
+      lang === "hi"
+        ? "छात्र / शिक्षा लाभ"
+        : lang === "mr"
+          ? "विद्यार्थी / शिक्षण लाभ"
+          : "Student / Education Benefit"
+    );
     score += 18;
     isTailored = true;
   }
 
   if (input.occupation && scheme.occupationTags.includes(input.occupation)) {
-    reasons.push(`For ${input.occupation}`);
+    reasons.push(
+      lang === "hi"
+        ? `${input.occupation} के लिए`
+        : lang === "mr"
+          ? `${input.occupation} साठी`
+          : `For ${input.occupation}`
+    );
     score += 20;
     isTailored = true;
   }
@@ -123,20 +209,38 @@ export function buildMatchReasons(
     input.employmentStatus === "Self-Employed / Entrepreneur" &&
     scheme.occupationTags.includes("Entrepreneur / Self-Employed")
   ) {
-    reasons.push("Entrepreneur / Self-Employed");
+    reasons.push(
+      lang === "hi"
+        ? "स्वरोजगार / उद्यमी"
+        : lang === "mr"
+          ? "स्वयंरोजगार / उद्योजक"
+          : "Entrepreneur / Self-Employed"
+    );
     score += 18;
     isTailored = true;
   } else if (
     input.employmentStatus === "Unemployed" &&
     scheme.occupationTags.includes("Unemployed")
   ) {
-    reasons.push("Unemployed Assistance");
+    reasons.push(
+      lang === "hi"
+        ? "बेरोजगार सहायता"
+        : lang === "mr"
+          ? "बेरोजगार सहाय्य"
+          : "Unemployed Assistance"
+    );
     score += 18;
     isTailored = true;
   }
 
   if (reasons.length === 0) {
-    reasons.push("Open / Universal Eligibility");
+    reasons.push(
+      lang === "hi"
+        ? "सभी के लिए खुली पात्रता"
+        : lang === "mr"
+          ? "सर्वसाधारण पात्रता"
+          : "Open / Universal Eligibility"
+    );
   }
 
   return { reasons, score, isTailored };
@@ -235,8 +339,10 @@ export async function matchEligibility(
     conditions.push(`${pushVal(input.occupation)} = ANY(occupation_tags)`);
   }
 
-  if (input.keyword && input.keyword.length > 0) {
-    const kwParam = pushVal(input.keyword);
+  const rawKw = input.keyword?.trim() ?? "";
+  const resolvedKw = rawKw ? await resolveEnglishSearchQuery(rawKw) : "";
+  if (resolvedKw.length > 0) {
+    const kwParam = pushVal(resolvedKw);
     conditions.push(`(
       search_vector @@ websearch_to_tsquery('english', ${kwParam})
       OR name ILIKE '%' || ${kwParam} || '%'
@@ -358,16 +464,29 @@ export async function matchEligibility(
     else stateCount += Number.parseInt(r.count, 10);
   }
 
+  const lang: SupportedLanguage = input.lang ?? "en";
+  const translations = isTranslatableLanguage(lang)
+    ? await getCachedTranslationsForIds(
+        rowsRes.rows.map((r) => r.id),
+        lang
+      )
+    : null;
+
   const items: MatchedSchemeItem[] = rowsRes.rows.map((row) => {
     const summary = mapSchemeRowToSummary(row);
-    const { reasons, score, isTailored } = buildMatchReasons(summary, input);
-    const preview = (row.eligibility_text || "")
+    const t = translations?.get(row.id);
+    const { reasons, score, isTailored } = buildMatchReasons(summary, input, lang);
+    const preview = (t?.is_full && t.eligibility_text ? t.eligibility_text : row.eligibility_text || "")
       .replace(/\s+/g, " ")
       .trim()
       .slice(0, 220);
 
     return {
       ...summary,
+      name: t?.name || summary.name,
+      description: t?.description || summary.description,
+      ministry: t?.ministry ?? summary.ministry,
+      isTranslated: Boolean(t?.name),
       matchScore: Math.max(row.match_score, score),
       isTailored,
       matchReasons: reasons,

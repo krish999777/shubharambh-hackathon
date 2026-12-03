@@ -16,8 +16,12 @@ import {
   verifyAnswerGroundingWithJev,
 } from "./jevService.js";
 import { getSchemeBySlug } from "./schemeService.js";
+import {
+  isTranslatableLanguage,
+  translateSchemeSummariesBatch,
+} from "./translationService.js";
 import { hybridSearchSchemes } from "./vectorSearchService.js";
-import { EligibilityInput, SchemeSummary } from "../types/scheme.js";
+import { EligibilityInput, SchemeSummary, SupportedLanguage } from "../types/scheme.js";
 
 export interface ChatTurnMessage {
   role: "user" | "assistant";
@@ -239,19 +243,31 @@ const CHAT_RESPONSE_SCHEMA: Schema = {
   ],
 };
 
-function buildSystemInstruction(profile: ChatProfileState, jevHint: JevQueryRouting): string {
+const RESPONSE_LANGUAGE_DIRECTIVES: Record<SupportedLanguage, string> = {
+  en: "English (or clear Hinglish only if the citizen specifically wrote in Hinglish)",
+  hi: "Hindi (हिन्दी in Devanagari script — e.g. 'आपके लिए कुल ... पात्र योजनाएं मिली हैं'). Write `summaryMessage`, `highlightedSchemes[].whyRecommended`, and `clarifyingQuestions` strictly in natural, easy-to-read Hindi.",
+  mr: "Marathi (मराठी in Devanagari script — e.g. 'तुमच्यासाठी एकूण ... पात्र योजना सापडल्या आहेत'). Write `summaryMessage`, `highlightedSchemes[].whyRecommended`, and `clarifyingQuestions` strictly in natural, easy-to-read Marathi.",
+};
+
+function buildSystemInstruction(
+  profile: ChatProfileState,
+  jevHint: JevQueryRouting,
+  language: SupportedLanguage
+): string {
+  const languageDirective = RESPONSE_LANGUAGE_DIRECTIVES[language];
   return `You are myScheme Sahayak, a helpful Indian Government Welfare Scheme Assistant built on verified data from myscheme.gov.in (4,693+ Central & State/UT schemes).
 
 STRICT RULES:
 1. NEVER invent or guess scheme names, slugs, benefit amounts, or eligibility caps. ONLY include exact \`slug\` values returned by your database tools (\`find_eligible_schemes\`, \`search_scheme_knowledge\`, \`get_scheme_details\`).
-2. Whenever the user shares personal details (age, gender, state, caste, income, occupation, student/disability/BPL status), call \`update_user_profile\` AND \`find_eligible_schemes\` right away (in the same turn when possible).
+2. Whenever the user shares personal details (age, gender, state, caste, income, occupation, student/disability/BPL status), call \`update_user_profile\` AND \`find_eligible_schemes\` right away (in the same turn when possible). Remember to pass English attribute values (like "Maharashtra", "Farmer", "Student") to tool arguments even when the user speaks Hindi or Marathi.
 3. If the user asks about a specific scheme's benefits, documents, or application steps, call \`get_scheme_details\` or \`search_scheme_knowledge\` first.
-4. Your final answer MUST strictly conform to the JSON schema provided:
-   - \`summaryMessage\`: warm, concise summary (in English, Hindi, or Hinglish matching the user's language).
+4. PREFERRED UI LANGUAGE: ${languageDirective}
+5. Your final answer MUST strictly conform to the JSON schema provided:
+   - \`summaryMessage\`: warm, concise summary strictly in the preferred UI language above.
    - \`shouldShowAllEligibleButton\`: \`true\` if \`find_eligible_schemes\` found matching schemes or the user has profile criteria to view all eligible schemes.
    - \`totalEligibleCount\`: the exact \`totalMatched\` number returned by \`find_eligible_schemes\`.
-   - \`highlightedSchemes\`: up to 8 best-matching schemes with their exact DB \`slug\` and a short 1-sentence \`whyRecommended\`.
-   - \`clarifyingQuestions\`: 0–2 short helpful follow-up questions if key criteria (state, age, caste, income) are still missing.
+   - \`highlightedSchemes\`: up to 8 best-matching schemes with their exact DB \`slug\` and a short 1-sentence \`whyRecommended\` written in the preferred UI language.
+   - \`clarifyingQuestions\`: 0–2 short helpful follow-up questions in the preferred UI language if key criteria (state, age, caste, income) are still missing.
 
 Current known citizen profile: ${JSON.stringify(profile)}
 Jev System-One routing hint: intent=${jevHint.intent} (confidence=${jevHint.intentConfidence.toFixed(2)}), mentionsProfileProb=${jevHint.mentionsProfileAttributesProb.toFixed(2)}.`;
@@ -260,9 +276,11 @@ Jev System-One routing hint: intent=${jevHint.intent} (confidence=${jevHint.inte
 export async function runCitizenChat(params: {
   messages: ChatTurnMessage[];
   profile: ChatProfileState;
+  language?: SupportedLanguage;
   userId?: number | null;
 }): Promise<ChatResponsePayload> {
   const ai = getAi();
+  const language: SupportedLanguage = params.language ?? "en";
   const workingProfile: ChatProfileState = {
     includeCentral: true,
     ...params.profile,
@@ -297,7 +315,7 @@ export async function runCitizenChat(params: {
       model: env.GEMINI_MODEL,
       contents,
       config: {
-        systemInstruction: buildSystemInstruction(workingProfile, jevRouting),
+        systemInstruction: buildSystemInstruction(workingProfile, jevRouting, language),
         thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
         tools: [{ functionDeclarations: CHAT_TOOLS }],
         responseMimeType: "application/json",
@@ -388,6 +406,7 @@ export async function runCitizenChat(params: {
                 : undefined,
             keyword: typeof args.keyword === "string" ? args.keyword : undefined,
             onlyTailored: Boolean(args.onlyTailored),
+            lang: language,
             page: 1,
             limit,
           };
@@ -457,7 +476,7 @@ export async function runCitizenChat(params: {
           };
         } else if (fnName === "get_scheme_details") {
           const slug = typeof args.slug === "string" ? args.slug : "";
-          const detail = await getSchemeBySlug(slug, params.userId);
+          const detail = await getSchemeBySlug(slug, params.userId, language);
           if (!detail) {
             toolResult = { found: false, slug };
           } else {
@@ -538,6 +557,7 @@ export async function runCitizenChat(params: {
         occupation: workingProfile.occupation,
         annualIncome: workingProfile.annualIncome,
         onlyTailored: false,
+        lang: language,
         page: 1,
         limit: 8,
       },
@@ -563,7 +583,7 @@ export async function runCitizenChat(params: {
     if (!h.slug) continue;
     let dbRecord = recommendedMap.get(h.slug);
     if (!dbRecord) {
-      const fetched = await getSchemeBySlug(h.slug, params.userId);
+      const fetched = await getSchemeBySlug(h.slug, params.userId, language);
       if (fetched) {
         dbRecord = {
           ...fetched,
@@ -573,7 +593,13 @@ export async function runCitizenChat(params: {
       }
     }
     if (dbRecord) {
-      const reason = h.whyRecommended || "Matches your eligibility criteria";
+      const reason =
+        h.whyRecommended ||
+        (language === "hi"
+          ? "आपकी पात्रता के अनुसार उपयुक्त योजना"
+          : language === "mr"
+            ? "तुमच्या पात्रतेनुसार योग्य योजना"
+            : "Matches your eligibility criteria");
       whyBySlug.set(dbRecord.slug, reason);
       if (!highlightedSchemes.some((x) => x.slug === dbRecord!.slug)) {
         highlightedSchemes.push({
@@ -605,6 +631,27 @@ export async function runCitizenChat(params: {
     if (recommendedSchemes.length >= 8) break;
   }
 
+  // Translate recommended card summaries when citizen selected Hindi or Marathi
+  if (isTranslatableLanguage(language) && recommendedSchemes.length > 0) {
+    const translatedCards = await translateSchemeSummariesBatch(
+      recommendedSchemes.map((s) => s.slug),
+      language
+    );
+    for (const rec of recommendedSchemes) {
+      const t = translatedCards[rec.slug];
+      if (t) {
+        rec.name = t.name;
+        rec.description = t.description || rec.description;
+        rec.ministry = t.ministry ?? rec.ministry;
+        rec.isTranslated = true;
+      }
+    }
+    for (const hs of highlightedSchemes) {
+      const t = translatedCards[hs.slug];
+      if (t) hs.name = t.name;
+    }
+  }
+
   // Populate highlightedSchemes if LLM omitted them despite returning recommendedSchemes
   if (highlightedSchemes.length === 0) {
     for (const rec of recommendedSchemes.slice(0, 6)) {
@@ -621,9 +668,14 @@ export async function runCitizenChat(params: {
       ? latestTotalEligible
       : recommendedSchemes.length;
 
-  const summaryMessage =
-    parsedModel.summaryMessage?.trim() ||
-    `I found ${totalCount.toLocaleString()} matching schemes for your profile. Click any scheme below to view its full details, or view all eligible schemes together.`;
+  const fallbackSummary =
+    language === "hi"
+      ? `आपकी प्रोफ़ाइल के अनुसार ${totalCount.toLocaleString("en-IN")} पात्र योजनाएं मिली हैं। किसी भी योजना का पूरा विवरण देखने के लिए नीचे क्लिक करें या सभी पात्र योजनाएं एक साथ देखें।`
+      : language === "mr"
+        ? `तुमच्या प्रोफाइलनुसार ${totalCount.toLocaleString("en-IN")} पात्र योजना सापडल्या आहेत. कोणत्याही योजनेची संपूर्ण माहिती पाहण्यासाठी खाली क्लिक करा किंवा सर्व पात्र योजना एकत्र पहा.`
+        : `I found ${totalCount.toLocaleString()} matching schemes for your profile. Click any scheme below to view its full details, or view all eligible schemes together.`;
+
+  const summaryMessage = parsedModel.summaryMessage?.trim() || fallbackSummary;
 
   const structuredOutput: StructuredChatOutput = {
     summaryMessage,
@@ -636,7 +688,7 @@ export async function runCitizenChat(params: {
 
   // 2. Fast Jev grounding check on English replies when schemes were cited
   const jevGrounding =
-    jevRouting.isEnglishProb >= 0.5
+    language === "en" && jevRouting.isEnglishProb >= 0.5
       ? await verifyAnswerGroundingWithJev(
           latestUserMsg,
           summaryMessage,

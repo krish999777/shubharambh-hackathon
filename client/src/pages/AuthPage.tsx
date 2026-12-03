@@ -2,9 +2,11 @@ import { FormEvent, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { CheckCircle2, Lock, LogIn, Mail, UserPlus } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import { useLanguage } from "../context/LanguageContext";
 
 export function AuthPage({ defaultMode = "login" }: { defaultMode?: "login" | "register" }) {
   const { login, register } = useAuth();
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
   const fromPath =
@@ -43,12 +45,9 @@ export function AuthPage({ defaultMode = "login" }: { defaultMode?: "login" | "r
             {mode === "login" ? <LogIn className="h-6 w-6" /> : <UserPlus className="h-6 w-6" />}
           </div>
           <h1 className="mt-4 text-2xl font-extrabold text-slate-900">
-            {mode === "login" ? "Sign in to your account" : "Create your citizen account"}
+            {mode === "login" ? t.auth.loginTitle : t.auth.registerTitle}
           </h1>
-          <p className="mt-1.5 text-sm text-slate-600">
-            Save the list of documents you already have and instantly see missing documents
-            for every eligible scheme.
-          </p>
+          <p className="mt-1.5 text-sm text-slate-600">{t.auth.subtitle}</p>
         </div>
 
         {/* Mode toggle tabs */}
@@ -65,7 +64,7 @@ export function AuthPage({ defaultMode = "login" }: { defaultMode?: "login" | "r
                 : "text-slate-600 hover:text-slate-900"
             }`}
           >
-            Log In
+            {t.auth.loginTab}
           </button>
           <button
             type="button"
@@ -79,7 +78,7 @@ export function AuthPage({ defaultMode = "login" }: { defaultMode?: "login" | "r
                 : "text-slate-600 hover:text-slate-900"
             }`}
           >
-            Create Account
+            {t.auth.registerTab}
           </button>
         </div>
 
@@ -90,14 +89,14 @@ export function AuthPage({ defaultMode = "login" }: { defaultMode?: "login" | "r
                 htmlFor="auth-fullname"
                 className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5"
               >
-                Full Name (Optional)
+                {t.auth.fullNameLabel}
               </label>
               <input
                 id="auth-fullname"
                 type="text"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                placeholder="e.g. Priya Sharma"
+                placeholder={t.auth.fullNamePlaceholder}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none"
               />
             </div>
@@ -108,7 +107,7 @@ export function AuthPage({ defaultMode = "login" }: { defaultMode?: "login" | "r
               htmlFor="auth-email"
               className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5"
             >
-              Email Address
+              {t.auth.emailLabel}
             </label>
             <div className="relative">
               <Mail className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
@@ -118,7 +117,7 @@ export function AuthPage({ defaultMode = "login" }: { defaultMode?: "login" | "r
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
+                placeholder={t.auth.emailPlaceholder}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3.5 text-sm text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none"
               />
             </div>
@@ -129,7 +128,7 @@ export function AuthPage({ defaultMode = "login" }: { defaultMode?: "login" | "r
               htmlFor="auth-password"
               className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5"
             >
-              Password
+              {t.auth.passwordLabel}
             </label>
             <div className="relative">
               <Lock className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
@@ -140,7 +139,11 @@ export function AuthPage({ defaultMode = "login" }: { defaultMode?: "login" | "r
                 minLength={6}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder={mode === "register" ? "At least 6 characters" : "Enter password"}
+                placeholder={
+                  mode === "register"
+                    ? t.auth.passwordPlaceholderRegister
+                    : t.auth.passwordPlaceholderLogin
+                }
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3.5 text-sm text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none"
               />
             </div>
@@ -158,23 +161,19 @@ export function AuthPage({ defaultMode = "login" }: { defaultMode?: "login" | "r
             className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-60 cursor-pointer"
           >
             {loading
-              ? "Please wait..."
+              ? t.auth.pleaseWait
               : mode === "login"
-                ? "Log In & Manage My Documents"
-                : "Create Account & Continue"}
+                ? t.auth.submitLogin
+                : t.auth.submitRegister}
           </button>
         </form>
 
         <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-600 space-y-1.5">
           <p className="font-bold text-slate-800 flex items-center gap-1.5">
             <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-            Why sign in?
+            {t.auth.whyTitle}
           </p>
-          <p>
-            Select the documents you already have (e.g., Aadhaar, Income Certificate, Caste
-            Certificate) and see on every eligible scheme which documents are{" "}
-            <strong>in your list</strong> vs. <strong>still needed</strong>.
-          </p>
+          <p>{t.auth.whyDesc}</p>
         </div>
       </div>
     </div>

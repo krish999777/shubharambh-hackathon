@@ -9,20 +9,13 @@ import {
   Sparkles,
 } from "lucide-react";
 import { fetchFacets } from "../api/client";
+import { useLanguage } from "../context/LanguageContext";
+import { tCategory, tState } from "../i18n/taxonomies";
 import { FacetsResponse } from "../types/scheme";
 import { getCategoryStyle } from "../utils/categoryMeta";
 
-const POPULAR_TAGS = [
-  "PM-KISAN",
-  "Scholarship",
-  "Housing",
-  "Women Entrepreneur",
-  "Pension",
-  "Disability",
-  "MSME Loan",
-];
-
 export function HomePage() {
+  const { language, t } = useLanguage();
   const [facets, setFacets] = useState<FacetsResponse | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [showAllStates, setShowAllStates] = useState(false);
@@ -50,11 +43,16 @@ export function HomePage() {
       <section className="directory-hero">
         <div className="hero-layout mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div>
-            <p className="hero-kicker">Central and State welfare directory</p>
-            <h1>Government schemes<br /><em>for you.</em></h1>
+            <p className="hero-kicker">{t.home.kicker}</p>
+            <h1>
+              {t.home.heroTitleTop}
+              <br />
+              <em>{t.home.heroTitleEm}</em>
+            </h1>
             <p className="hero-intro">
-              Explore {facets ? facets.totals.all.toLocaleString() : "4,600+"} welfare schemes
-              across India. Check your eligibility and find out how to apply.
+              {t.home.heroIntroPrefix}{" "}
+              {facets ? facets.totals.all.toLocaleString() : "4,600+"}{" "}
+              {t.home.heroIntroSuffix}
             </p>
             {/* Primary CTAs */}
             <div className="hero-actions">
@@ -63,37 +61,34 @@ export function HomePage() {
                 className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-5 py-3.5 text-sm font-bold text-slate-950 shadow-lg transition hover:bg-amber-300"
               >
                 <Sparkles className="h-4 w-4" />
-                Check eligibility
+                {t.home.ctaEligibility}
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
                 to="/chat"
                 className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-3.5 text-sm font-bold text-slate-950 shadow-lg transition hover:bg-emerald-400"
               >
-                Ask the assistant
+                {t.home.ctaAssistant}
               </Link>
               <Link
                 to="/my-documents"
                 className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-5 py-3.5 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/20"
               >
-                My documents
+                {t.home.ctaMyDocs}
               </Link>
               <Link
                 to="/schemes"
                 className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-5 py-3.5 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/20"
               >
-                Browse directory
+                {t.home.ctaBrowse}
               </Link>
             </div>
           </div>
           <img className="hero-art" src="/tricolour.svg" alt="" />
           <div className="hero-search">
-            <label htmlFor="home-scheme-search">Search the directory</label>
+            <label htmlFor="home-scheme-search">{t.home.searchHeading}</label>
             {/* Universal Search Bar */}
-            <form
-              onSubmit={handleHeroSearch}
-              className="flex flex-col gap-3"
-            >
+            <form onSubmit={handleHeroSearch} className="flex flex-col gap-3">
               <div className="relative flex-1 flex items-center">
                 <Search className="pointer-events-none absolute left-3.5 h-5 w-5 text-slate-400" />
                 <input
@@ -101,7 +96,7 @@ export function HomePage() {
                   type="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Scheme name, benefit or keyword"
+                  placeholder={t.home.searchPlaceholder}
                   className="w-full rounded-xl border border-slate-300 bg-white py-3 pl-11 pr-4 text-sm sm:text-base text-slate-900 placeholder:text-slate-400 focus:outline-none"
                 />
               </div>
@@ -109,24 +104,23 @@ export function HomePage() {
                 type="submit"
                 className="rounded-xl bg-emerald-600 px-6 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700 cursor-pointer"
               >
-                Search Schemes
+                {t.home.searchBtn}
               </button>
             </form>
 
             {/* Quick Search Chips */}
             <div className="popular-searches mt-4 flex flex-wrap items-center gap-2 text-xs">
-              <span className="w-full text-sm font-semibold">Popular searches</span>
-              {POPULAR_TAGS.map((tag) => (
+              <span className="w-full text-sm font-semibold">{t.home.popularSearches}</span>
+              {t.home.popularTags.map((tag) => (
                 <Link
-                  key={tag}
-                  to={`/schemes?q=${encodeURIComponent(tag)}`}
+                  key={tag.query}
+                  to={`/schemes?q=${encodeURIComponent(tag.query)}`}
                   className="search-tag"
                 >
-                  {tag}
+                  {tag.label}
                 </Link>
               ))}
             </div>
-
           </div>
         </div>
       </section>
@@ -139,7 +133,7 @@ export function HomePage() {
               {facets ? facets.totals.all.toLocaleString() : "—"}
             </p>
             <p className="mt-0.5 text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Total Schemes
+              {t.home.metricTotal}
             </p>
           </div>
           <div className="text-center">
@@ -147,7 +141,7 @@ export function HomePage() {
               {facets ? facets.totals.central.toLocaleString() : "—"}
             </p>
             <p className="mt-0.5 text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Central Schemes
+              {t.home.metricCentral}
             </p>
           </div>
           <div className="text-center">
@@ -155,7 +149,7 @@ export function HomePage() {
               {facets ? facets.totals.state.toLocaleString() : "—"}
             </p>
             <p className="mt-0.5 text-xs font-semibold uppercase tracking-wider text-slate-500">
-              State / UT Schemes
+              {t.home.metricState}
             </p>
           </div>
           <div className="text-center">
@@ -163,7 +157,7 @@ export function HomePage() {
               {facets ? facets.totals.statesCovered : "—"}
             </p>
             <p className="mt-0.5 text-xs font-semibold uppercase tracking-wider text-slate-500">
-              States &amp; UTs Covered
+              {t.home.metricStatesCovered}
             </p>
           </div>
         </div>
@@ -174,18 +168,18 @@ export function HomePage() {
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
             <h2 className="text-2xl font-extrabold text-slate-900">
-              Browse by category
+              {t.home.browseCategory}
             </h2>
             <p className="mt-1 text-sm text-slate-600">
-              Explore welfare benefits across all {facets?.categories.length ?? 15} major
-              public sectors.
+              {t.home.browseCategorySubPrefix} {facets?.categories.length ?? 15}{" "}
+              {t.home.browseCategorySubSuffix}
             </p>
           </div>
           <Link
             to="/schemes"
             className="inline-flex items-center gap-1 text-sm font-semibold text-emerald-700 hover:text-emerald-800"
           >
-            View all schemes <ArrowRight className="h-4 w-4" />
+            {t.home.viewAllSchemes} <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
 
@@ -210,7 +204,7 @@ export function HomePage() {
                   </span>
                 </div>
                 <h3 className="mt-4 text-sm font-bold text-slate-900 group-hover:text-emerald-700">
-                  {cat.value}
+                  {tCategory(cat.value, language)}
                 </h3>
               </Link>
             );
@@ -222,12 +216,8 @@ export function HomePage() {
       <section className="border-y border-slate-200 bg-white py-14">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-2xl mx-auto">
-            <h2 className="text-2xl font-extrabold text-slate-900">
-              How to find your scheme
-            </h2>
-            <p className="mt-2 text-sm text-slate-600">
-              Browse the directory or answer a few questions to check your eligibility.
-            </p>
+            <h2 className="text-2xl font-extrabold text-slate-900">{t.home.howToTitle}</h2>
+            <p className="mt-2 text-sm text-slate-600">{t.home.howToSub}</p>
           </div>
 
           <div className="mt-10 grid gap-6 md:grid-cols-3">
@@ -235,38 +225,24 @@ export function HomePage() {
               <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-600 text-white">
                 <ClipboardCheck className="h-5 w-5" />
               </div>
-              <h3 className="mt-4 text-lg font-bold text-slate-900">
-                1. Enter Your Details
-              </h3>
-              <p className="mt-2 text-sm text-slate-600">
-                Provide your age, gender, state, social category, residence type, and
-                annual family income in our guided form.
-              </p>
+              <h3 className="mt-4 text-lg font-bold text-slate-900">{t.home.step1Title}</h3>
+              <p className="mt-2 text-sm text-slate-600">{t.home.step1Desc}</p>
             </div>
 
             <div className="rounded-2xl border border-slate-200 bg-slate-50 p-6">
               <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-600 text-white">
                 <Compass className="h-5 w-5" />
               </div>
-              <h3 className="mt-4 text-lg font-bold text-slate-900">
-                2. Filter &amp; Match Instantly
-              </h3>
-              <p className="mt-2 text-sm text-slate-600">
-                See which Central and State schemes match your details and why.
-              </p>
+              <h3 className="mt-4 text-lg font-bold text-slate-900">{t.home.step2Title}</h3>
+              <p className="mt-2 text-sm text-slate-600">{t.home.step2Desc}</p>
             </div>
 
             <div className="rounded-2xl border border-slate-200 bg-slate-50 p-6">
               <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-500 text-slate-950">
                 <ExternalLink className="h-5 w-5" />
               </div>
-              <h3 className="mt-4 text-lg font-bold text-slate-900">
-                3. Review Docs &amp; Apply
-              </h3>
-              <p className="mt-2 text-sm text-slate-600">
-                Inspect benefits, checklists of required documents, and step-by-step
-                instructions, then jump to the official application portal.
-              </p>
+              <h3 className="mt-4 text-lg font-bold text-slate-900">{t.home.step3Title}</h3>
+              <p className="mt-2 text-sm text-slate-600">{t.home.step3Desc}</p>
             </div>
           </div>
         </div>
@@ -277,11 +253,9 @@ export function HomePage() {
         <div className="flex items-end justify-between gap-4">
           <div>
             <h2 className="text-2xl font-extrabold text-slate-900">
-              Explore Schemes by State / UT
+              {t.home.exploreStatesTitle}
             </h2>
-            <p className="mt-1 text-sm text-slate-600">
-              Select your state or union territory to inspect dedicated regional schemes.
-            </p>
+            <p className="mt-1 text-sm text-slate-600">{t.home.exploreStatesSub}</p>
           </div>
           {(facets?.states.length ?? 0) > 12 && (
             <button
@@ -289,7 +263,9 @@ export function HomePage() {
               onClick={() => setShowAllStates((prev) => !prev)}
               className="text-sm font-semibold text-emerald-700 hover:text-emerald-800 cursor-pointer"
             >
-              {showAllStates ? "Show fewer" : `Show all ${facets?.states.length} States/UTs`}
+              {showAllStates
+                ? t.home.showFewer
+                : `${t.home.showAllStatesPrefix} ${facets?.states.length} ${t.home.showAllStatesSuffix}`}
             </button>
           )}
         </div>
@@ -301,7 +277,7 @@ export function HomePage() {
               to={`/schemes?state=${encodeURIComponent(st.value)}&includeCentral=false`}
               className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-800 transition hover:border-emerald-400 hover:bg-emerald-50/50"
             >
-              <span className="truncate pr-2">{st.value}</span>
+              <span className="truncate pr-2">{tState(st.value, language)}</span>
               <span className="shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">
                 {st.count}
               </span>

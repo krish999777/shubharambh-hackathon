@@ -1,3 +1,5 @@
+export type AppLanguage = "en" | "hi" | "mr";
+
 export interface EligibilitySummary {
   ageMin: number | null;
   ageMax: number | null;
@@ -32,6 +34,7 @@ export interface SchemeSummary {
   benefitType: string;
   occupationTags: string[];
   isStudentScheme: boolean;
+  isTranslated?: boolean;
   applyUrl: string | null;
   officialUrl: string;
   eligibilitySummary: EligibilitySummary;
@@ -105,6 +108,7 @@ export interface SchemeListParams {
   bpl?: boolean;
   student?: boolean;
   sort?: "relevance" | "name_asc" | "name_desc";
+  lang?: AppLanguage;
   page?: number;
   limit?: number;
 }
@@ -132,8 +136,30 @@ export interface EligibilityInput {
   applicationMode?: string;
   keyword?: string;
   onlyTailored: boolean;
+  lang?: AppLanguage;
   page: number;
   limit: number;
+}
+
+export interface TranslatedSchemeDetail {
+  slug: string;
+  lang: "hi" | "mr";
+  name: string;
+  description: string;
+  ministry: string | null;
+  department: string | null;
+  benefits: string;
+  eligibilityText: string;
+  applicationProcess: string;
+  documentsRequired: string[];
+  documentsRequiredRaw: string;
+}
+
+export interface TranslatedSummaryItem {
+  slug: string;
+  name: string;
+  description: string;
+  ministry: string | null;
 }
 
 export interface MatchedSchemeItem extends SchemeSummary {

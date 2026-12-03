@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useLanguage } from "../context/LanguageContext";
 
 interface PaginationProps {
   page: number;
@@ -15,6 +16,7 @@ export function Pagination({
   limit,
   onPageChange,
 }: PaginationProps) {
+  const { t } = useLanguage();
   if (total <= limit) return null;
 
   const start = (page - 1) * limit + 1;
@@ -30,9 +32,12 @@ export function Pagination({
   return (
     <div className="mt-8 flex flex-col sm:flex-row items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white px-5 py-3.5">
       <p className="text-sm text-slate-600">
-        Showing <span className="font-semibold text-slate-900">{start.toLocaleString()}</span>–
-        <span className="font-semibold text-slate-900">{end.toLocaleString()}</span> of{" "}
-        <span className="font-semibold text-slate-900">{total.toLocaleString()}</span> schemes
+        {t.directory.showingRange}{" "}
+        <span className="font-semibold text-slate-900">{start.toLocaleString()}</span>–
+        <span className="font-semibold text-slate-900">{end.toLocaleString()}</span>{" "}
+        {t.directory.ofText}{" "}
+        <span className="font-semibold text-slate-900">{total.toLocaleString()}</span>{" "}
+        {t.directory.schemesUnit}
       </p>
 
       <div className="flex items-center gap-1.5">
@@ -43,7 +48,7 @@ export function Pagination({
           className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
         >
           <ChevronLeft className="h-4 w-4" />
-          Prev
+          {t.common.prev}
         </button>
 
         {windowStart > 1 && (
@@ -93,7 +98,7 @@ export function Pagination({
           onClick={() => onPageChange(page + 1)}
           className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
         >
-          Next
+          {t.common.next}
           <ChevronRight className="h-4 w-4" />
         </button>
       </div>

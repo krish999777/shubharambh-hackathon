@@ -1,11 +1,17 @@
 import { pool } from "../db/pool.js";
 import { compareSchemeDocuments, getUserDocuments } from "./documentService.js";
 import {
+  getCachedTranslationsForIds,
+  isTranslatableLanguage,
+  resolveEnglishSearchQuery,
+} from "./translationService.js";
+import {
   mapSchemeRowToSummary,
   SchemeDetail,
   SchemeListQuery,
   SchemeRow,
   SchemeSummary,
+  SupportedLanguage,
 } from "../types/scheme.js";
 
 const SUMMARY_COLUMNS = `
@@ -67,12 +73,20 @@ export async function listSchemes(
   };
 
   let searchRankExpr = "0::real";
-  if (params.q && params.q.length > 0) {
-    const qParam = pushVal(params.q);
+  const rawQuery = params.q?.trim() ?? "";
+  const resolvedQuery = rawQuery ? await resolveEnglishSearchQuery(rawQuery) : "";
+  if (resolvedQuery.length > 0) {
+    const qParam = pushVal(resolvedQuery);
+    const rawParam = pushVal(rawQuery);
     conditions.push(`(
       search_vector @@ websearch_to_tsquery('english', ${qParam})
       OR name ILIKE '%' || ${qParam} || '%'
       OR similarity(name, ${qParam}) > 0.16
+      OR EXISTS (
+        SELECT 1 FROM scheme_translations st_q
+        WHERE st_q.scheme_id = schemes.id
+          AND (st_q.name ILIKE '%' || ${rawParam} || '%' OR st_q.description ILIKE '%' || ${rawParam} || '%')
+      )
     )`);
     searchRankExpr = `(
       CASE WHEN LOWER(name) = LOWER(${qParam}) THEN 100.0
@@ -181,13 +195,28 @@ export async function listSchemes(
   const total = Number.parseInt(countRes.rows[0]?.total ?? "0", 10);
   const totalPages = Math.max(1, Math.ceil(total / params.limit));
 
+  const translations = isTranslatableLanguage(params.lang)
+    ? await getCachedTranslationsForIds(
+        rowsRes.rows.map((r) => r.id),
+        params.lang
+      )
+    : null;
+
   return {
-    items: rowsRes.rows.map((row) => ({
-      ...mapSchemeRowToSummary(row),
-      documentComparison: userDocs
-        ? compareSchemeDocuments(row.documents_required ?? [], userDocs)
-        : undefined,
-    })),
+    items: rowsRes.rows.map((row) => {
+      const base = mapSchemeRowToSummary(row);
+      const t = translations?.get(row.id);
+      return {
+        ...base,
+        name: t?.name || base.name,
+        description: t?.description || base.description,
+        ministry: t?.ministry ?? base.ministry,
+        isTranslated: Boolean(t?.name),
+        documentComparison: userDocs
+          ? compareSchemeDocuments(row.documents_required ?? [], userDocs)
+          : undefined,
+      };
+    }),
     total,
     page: params.page,
     limit: params.limit,
@@ -197,7 +226,8 @@ export async function listSchemes(
 
 export async function getSchemeBySlug(
   slug: string,
-  userId?: number | null
+  userId?: number | null,
+  lang: SupportedLanguage = "en"
 ): Promise<SchemeDetail | null> {
   const [res, userDocs] = await Promise.all([
     pool.query<SchemeRow>(`SELECT * FROM schemes WHERE slug = $1 LIMIT 1`, [slug]),
@@ -223,20 +253,54 @@ export async function getSchemeBySlug(
     [row.slug, row.categories ?? [], row.state]
   );
 
+  const translations = isTranslatableLanguage(lang)
+    ? await getCachedTranslationsForIds(
+        [row.id, ...relatedRes.rows.map((r) => r.id)],
+        lang
+      )
+    : null;
+
+  const tMain = translations?.get(row.id);
   const summary = mapSchemeRowToSummary(row);
+
   return {
     ...summary,
-    benefits: row.benefits,
-    eligibilityText: row.eligibility_text,
-    applicationProcess: row.application_process,
-    documentsRequired: row.documents_required ?? [],
-    documentsRequiredRaw: row.documents_required_raw,
+    name: tMain?.name || summary.name,
+    description: tMain?.description || summary.description,
+    ministry: tMain?.ministry ?? summary.ministry,
+    department: tMain?.department ?? summary.department,
+    benefits: tMain?.is_full && tMain.benefits ? tMain.benefits : row.benefits,
+    eligibilityText:
+      tMain?.is_full && tMain.eligibility_text ? tMain.eligibility_text : row.eligibility_text,
+    applicationProcess:
+      tMain?.is_full && tMain.application_process
+        ? tMain.application_process
+        : row.application_process,
+    documentsRequired:
+      tMain?.is_full && (tMain.documents_required?.length ?? 0) > 0
+        ? tMain.documents_required
+        : row.documents_required ?? [],
+    documentsRequiredRaw:
+      tMain?.is_full && tMain.documents_required_raw
+        ? tMain.documents_required_raw
+        : row.documents_required_raw,
+    isTranslated: Boolean(tMain?.is_full),
     eligibilityStates: row.eligibility_states ?? [],
     scrapedAt: row.scraped_at,
     documentComparison: userDocs
       ? compareSchemeDocuments(row.documents_required ?? [], userDocs)
       : undefined,
-    relatedSchemes: relatedRes.rows.map(mapSchemeRowToSummary),
+    relatedSchemes: relatedRes.rows.map((relRow) => {
+      const relBase = mapSchemeRowToSummary(relRow);
+      const tRel = translations?.get(relRow.id);
+      return {
+        ...relBase,
+        name: tRel?.name || relBase.name,
+        description: tRel?.description || relBase.description,
+        ministry: tRel?.ministry ?? relBase.ministry,
+        isTranslated: Boolean(tRel?.name),
+      };
+    }),
   };
 }
 

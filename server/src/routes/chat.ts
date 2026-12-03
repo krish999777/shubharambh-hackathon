@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { runCitizenChat } from "../services/chatService.js";
+import { SupportedLanguageSchema } from "../types/scheme.js";
 
 export const chatRouter = Router();
 
@@ -14,6 +15,7 @@ const ChatRequestSchema = z.object({
     )
     .min(1)
     .max(24),
+  language: SupportedLanguageSchema.default("en"),
   profile: z
     .object({
       age: z.number().int().min(0).max(120).optional(),

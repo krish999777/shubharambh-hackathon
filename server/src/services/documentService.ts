@@ -1,4 +1,5 @@
 import { pool } from "../db/pool.js";
+import { resolveEnglishSearchQuery } from "./translationService.js";
 
 export interface CatalogDocumentItem {
   docKey: string;
@@ -295,7 +296,8 @@ export async function searchDocumentCatalog(opts: {
   categories: string[];
 }> {
   const counts = await getCanonicalCounts();
-  const qLower = (opts.q ?? "").trim().toLowerCase();
+  const resolvedQ = opts.q ? await resolveEnglishSearchQuery(opts.q) : "";
+  const qLower = resolvedQ.trim().toLowerCase();
   const catFilter = (opts.category ?? "").trim();
 
   const categories = Array.from(

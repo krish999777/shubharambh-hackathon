@@ -2,7 +2,7 @@
 
 /* Shared tokens for the existing component utilities. */
 @theme {
-  --font-sans: "Inter", system-ui, sans-serif;
+  --font-sans: "Inter", "Noto Sans Devanagari", system-ui, sans-serif;
   --container-7xl: 72rem;
   --container-6xl: 70rem;
   --color-slate-50: #f6f8fb;
@@ -199,9 +199,31 @@ footer a:hover { color: white; text-decoration: underline; }
 .mast-drawer .mast-link-current { border-inline-start: 3px solid #bf6419; background: #f4f3ec; }
 @media (min-width: 64rem) {
   .mast-identity { min-height: 5rem; }
-  .mast-tools { display: flex; align-items: center; gap: 1.25rem; }
-  .mast-country { font-size: .85rem; font-weight: 600; }
+  .mast-tools { display: flex; align-items: center; gap: .9rem; }
+  .mast-country { font-size: .85rem; font-weight: 600; white-space: nowrap; }
   .mast-search { display: flex; align-items: stretch; border: 1px solid #bdc9d2; background: #fff; }
-  .mast-search input { width: 15rem; padding: .55rem .85rem; }
+  .mast-search input { width: 12.5rem; padding: .55rem .85rem; }
   .mast-search button { padding-inline: .8rem; color: #1f3a5f; cursor: pointer; }
+}
+@media (min-width: 75rem) {
+  .mast-search input { width: 15rem; }
+}
+.mast-lang {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  border: 1px solid #bdc9d2;
+  background: #fff;
+  padding-inline: .55rem;
+  color: #1f3a5f;
+}
+.mast-lang select {
+  min-height: 2.35rem;
+  background: transparent;
+  font-size: .82rem;
+  font-weight: 600;
+  color: #1f3a5f;
+  padding-right: .25rem;
+  cursor: pointer;
+  border: 0;
 }

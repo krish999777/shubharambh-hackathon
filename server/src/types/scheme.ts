@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+export const SupportedLanguageSchema = z.enum(["en", "hi", "mr"]);
+export type SupportedLanguage = z.infer<typeof SupportedLanguageSchema>;
+
 export const SchemeListQuerySchema = z.object({
   q: z.string().trim().max(200).optional(),
   level: z.enum(["Central", "State/ UT"]).optional(),
@@ -36,6 +39,7 @@ export const SchemeListQuerySchema = z.object({
     .optional()
     .transform((v) => (v === undefined ? undefined : v === true || v === "true")),
   sort: z.enum(["relevance", "name_asc", "name_desc"]).default("relevance"),
+  lang: SupportedLanguageSchema.optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(50).default(12),
 });
@@ -69,6 +73,7 @@ export const EligibilityInputSchema = z.object({
   applicationMode: z.string().trim().max(80).optional(),
   keyword: z.string().trim().max(150).optional(),
   onlyTailored: z.boolean().default(false),
+  lang: SupportedLanguageSchema.optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(50).default(12),
 });
@@ -124,6 +129,7 @@ export interface SchemeSummary {
   benefitType: string;
   occupationTags: string[];
   isStudentScheme: boolean;
+  isTranslated?: boolean;
   applyUrl: string | null;
   officialUrl: string;
   eligibilitySummary: {
