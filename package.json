@@ -10,7 +10,8 @@
     "ingest": "npm --prefix server run ingest",
     "embed": "npm --prefix server run embed",
     "jev:enrich": "npm --prefix server run jev:enrich",
-    "test": "npm --prefix server run test"
+    "test": "npm --prefix server run test",
+    "db:dev": "npm --prefix server run db:dev"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"

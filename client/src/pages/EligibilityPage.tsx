@@ -17,6 +17,7 @@ import {
 } from "../api/client";
 import { Pagination } from "../components/Pagination";
 import { SchemeCard } from "../components/SchemeCard";
+import { Layers } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
 import {
@@ -27,11 +28,56 @@ import {
   tResidence,
   tState,
 } from "../i18n/taxonomies";
+import { useCitizenProfile } from "../state/CitizenProfileContext";
+import type { CitizenProfile } from "../types/benefitStack";
 import {
   EligibilityInput,
   EligibilityResponse,
   FacetsResponse,
 } from "../types/scheme";
+
+/** Profile facts shared between the wizard and the shared citizen profile. */
+function eligibilityFieldsFromProfile(p: CitizenProfile): Partial<EligibilityInput> {
+  const out: Partial<EligibilityInput> = {};
+  if (p.age !== undefined) out.age = p.age;
+  if (p.gender !== undefined) out.gender = p.gender;
+  if (p.state !== undefined) out.state = p.state;
+  if (p.residence !== undefined) out.residence = p.residence;
+  if (p.caste !== undefined) out.caste = p.caste;
+  if (p.disability !== undefined) out.disability = p.disability;
+  if (p.disabilityPercent !== undefined) out.disabilityPct = p.disabilityPercent;
+  if (p.bpl !== undefined) out.bpl = p.bpl;
+  if (p.isStudent !== undefined) out.isStudent = p.isStudent;
+  if (p.governmentEmployee !== undefined) out.isGovEmployee = p.governmentEmployee;
+  if (p.occupation !== undefined) out.occupation = p.occupation;
+  if (p.annualIncome !== undefined) out.annualIncome = p.annualIncome;
+  return out;
+}
+
+function normalizeSharedCaste(c: EligibilityInput["caste"]): CitizenProfile["caste"] {
+  if (c === "General" || c === "OBC" || c === "SC" || c === "ST") return c;
+  if (c === "PVTG") return "ST";
+  if (c === "DNT") return "OBC";
+  return undefined;
+}
+
+function profileFieldsFromEligibility(f: EligibilityInput): Partial<CitizenProfile> {
+  return {
+    age: f.age,
+    gender: f.gender,
+    state: f.state || undefined,
+    residence: f.residence,
+    caste: normalizeSharedCaste(f.caste),
+    disability: f.disability,
+    disabilityPercent: f.disability ? f.disabilityPct : undefined,
+    bpl: f.bpl,
+    isStudent: f.isStudent,
+    governmentEmployee: f.isGovEmployee,
+    widow: f.maritalStatus === "Widowed" ? true : undefined,
+    occupation: f.occupation || undefined,
+    annualIncome: f.annualIncome,
+  };
+}
 
 const STORAGE_KEY = "myscheme_eligibility_profile_v1";
 
@@ -70,16 +116,19 @@ export function EligibilityPage() {
 
   const [step, setStep] = useState<number>(1);
   const [facets, setFacets] = useState<FacetsResponse | null>(null);
+  const { profile: sharedProfile, updateProfile, clearFacts } = useCitizenProfile();
   const [form, setForm] = useState<EligibilityInput>(() => {
+    let base = DEFAULT_FORM;
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
-        return { ...DEFAULT_FORM, ...(JSON.parse(saved) as Partial<EligibilityInput>) };
+        base = { ...DEFAULT_FORM, ...(JSON.parse(saved) as Partial<EligibilityInput>) };
       }
     } catch {
       // ignore storage errors
     }
-    return DEFAULT_FORM;
+    // Facts confirmed elsewhere (e.g. BenefitStack) take precedence unless arriving from Chatbot autoMatch.
+    return isAutoMatch ? base : { ...base, ...eligibilityFieldsFromProfile(sharedProfile) };
   });
 
   const [results, setResults] = useState<EligibilityResponse | null>(null);
@@ -108,6 +157,8 @@ export function EligibilityPage() {
         disabilityPct: payload.disability ? payload.disabilityPct : undefined,
         lang: language,
       };
+      // Submitting confirms these facts — publish them to the shared citizen profile.
+      updateProfile(profileFieldsFromEligibility(cleanPayload));
       const data = await matchEligibility(cleanPayload);
       if (runIdRef.current !== reqId) return;
       setResults(data);
@@ -192,6 +243,18 @@ export function EligibilityPage() {
     setResults(null);
     setSubmitted(false);
     setStep(1);
+    clearFacts([
+      "age",
+      "gender",
+      "state",
+      "residence",
+      "caste",
+      "disability",
+      "bpl",
+      "isStudent",
+      "occupation",
+      "annualIncome",
+    ]);
     localStorage.removeItem(STORAGE_KEY);
   };
 
@@ -927,6 +990,13 @@ export function EligibilityPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <Link
+                to="/benefitstack"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-bold text-white shadow-xs hover:bg-emerald-700"
+              >
+                <Layers className="h-4 w-4" />
+                {t.eligibility.benefitStackBtn}
+              </Link>
               <button
                 type="button"
                 onClick={() => setSubmitted(false)}

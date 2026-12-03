@@ -7,12 +7,14 @@ import { Navbar } from "./components/Navbar";
 import { AuthProvider } from "./context/AuthContext";
 import { LanguageProvider, useLanguage } from "./context/LanguageContext";
 import { AuthPage } from "./pages/AuthPage";
+import { BenefitStackPage } from "./pages/BenefitStackPage";
 import { ChatPage } from "./pages/ChatPage";
 import { EligibilityPage } from "./pages/EligibilityPage";
 import { HomePage } from "./pages/HomePage";
 import { MyDocumentsPage } from "./pages/MyDocumentsPage";
 import { SchemeDetailPage } from "./pages/SchemeDetailPage";
 import { SchemesDirectoryPage } from "./pages/SchemesDirectoryPage";
+import { CitizenProfileProvider } from "./state/CitizenProfileContext";
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -85,25 +87,28 @@ export function App() {
     <LanguageProvider>
       <BrowserRouter>
         <AuthProvider>
-          <ScrollToTop />
-          <div className="flex min-h-screen flex-col">
-            <Navbar />
-            <main className="flex-1">
-              <Routes>
-                <Route path="/" element={<HomePage />} />
-                <Route path="/schemes" element={<SchemesDirectoryPage />} />
-                <Route path="/schemes/:slug" element={<SchemeDetailPage />} />
-                <Route path="/eligibility" element={<EligibilityPage />} />
-                <Route path="/my-documents" element={<MyDocumentsPage />} />
-                <Route path="/login" element={<AuthPage defaultMode="login" />} />
-                <Route path="/register" element={<AuthPage defaultMode="register" />} />
-                <Route path="/chat" element={<ChatPage />} />
-                <Route path="*" element={<NotFoundPage />} />
-              </Routes>
-            </main>
-            <Footer />
-            <FloatingChatLauncher />
-          </div>
+          <CitizenProfileProvider>
+            <ScrollToTop />
+            <div className="flex min-h-screen flex-col">
+              <Navbar />
+              <main className="flex-1">
+                <Routes>
+                  <Route path="/" element={<HomePage />} />
+                  <Route path="/schemes" element={<SchemesDirectoryPage />} />
+                  <Route path="/schemes/:slug" element={<SchemeDetailPage />} />
+                  <Route path="/eligibility" element={<EligibilityPage />} />
+                  <Route path="/benefitstack" element={<BenefitStackPage />} />
+                  <Route path="/my-documents" element={<MyDocumentsPage />} />
+                  <Route path="/login" element={<AuthPage defaultMode="login" />} />
+                  <Route path="/register" element={<AuthPage defaultMode="register" />} />
+                  <Route path="/chat" element={<ChatPage />} />
+                  <Route path="*" element={<NotFoundPage />} />
+                </Routes>
+              </main>
+              <Footer />
+              <FloatingChatLauncher />
+            </div>
+          </CitizenProfileProvider>
         </AuthProvider>
       </BrowserRouter>
     </LanguageProvider>

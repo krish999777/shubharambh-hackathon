@@ -98,7 +98,7 @@ export function Navbar() {
           )}
         </div>
 
-        {/* Mobile controls: always-visible Language switcher + Menu toggle */}
+        {/* Mobile controls */}
         <div className="flex items-center gap-2 lg:hidden">
           {renderLanguageSelector("mobile-lang-select")}
           <button
@@ -120,6 +120,9 @@ export function Navbar() {
           </NavLink>
           <NavLink to="/schemes" className={linkClass}>
             {t.nav.allSchemes}
+          </NavLink>
+          <NavLink to="/benefitstack" className={linkClass}>
+            {t.nav.benefitStack}
           </NavLink>
           <NavLink to="/my-documents" className={linkClass}>
             {t.nav.myDocuments}
@@ -154,6 +157,9 @@ export function Navbar() {
             </NavLink>
             <NavLink to="/schemes" onClick={() => setMobileOpen(false)} className={linkClass}>
               {t.nav.allSchemesMobile}
+            </NavLink>
+            <NavLink to="/benefitstack" onClick={() => setMobileOpen(false)} className={linkClass}>
+              {t.nav.benefitStackMobile}
             </NavLink>
             <NavLink to="/my-documents" onClick={() => setMobileOpen(false)} className={linkClass}>
               {t.nav.myDocumentsMobile}
