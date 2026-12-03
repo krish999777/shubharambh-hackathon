@@ -24,7 +24,7 @@ schemesRouter.get("/schemes", async (req, res, next) => {
       return;
     }
 
-    const data = await listSchemes(parsed.data);
+    const data = await listSchemes(parsed.data, req.user?.id ?? null);
     res.json(data);
   } catch (err) {
     next(err);
@@ -34,7 +34,7 @@ schemesRouter.get("/schemes", async (req, res, next) => {
 schemesRouter.get("/schemes/:slug", async (req, res, next) => {
   try {
     const { slug } = req.params;
-    const scheme = await getSchemeBySlug(slug);
+    const scheme = await getSchemeBySlug(slug, req.user?.id ?? null);
     if (!scheme) {
       res.status(404).json({ error: "Scheme not found" });
       return;

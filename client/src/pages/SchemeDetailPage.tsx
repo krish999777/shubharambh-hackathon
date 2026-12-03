@@ -1,29 +1,36 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
+  AlertCircle,
   ArrowLeft,
   Building2,
+  CheckCircle2,
   CheckSquare,
   ExternalLink,
   FileText,
   Globe,
   Gift,
   ListChecks,
+  LogIn,
   MapPin,
+  Plus,
   ShieldCheck,
   Square,
 } from "lucide-react";
 import { fetchSchemeBySlug } from "../api/client";
 import { RichContent } from "../components/RichContent";
 import { SchemeCard } from "../components/SchemeCard";
+import { useAuth } from "../context/AuthContext";
 import { SchemeDetail } from "../types/scheme";
 
 export function SchemeDetailPage() {
   const { slug } = useParams<{ slug: string }>();
+  const { user, userDocuments, addDocument } = useAuth();
   const [scheme, setScheme] = useState<SchemeDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [checkedDocs, setCheckedDocs] = useState<Record<number, boolean>>({});
+  const [addingDoc, setAddingDoc] = useState<string | null>(null);
 
   useEffect(() => {
     if (!slug) return;
@@ -48,7 +55,17 @@ export function SchemeDetailPage() {
     return () => {
       cancelled = true;
     };
-  }, [slug]);
+  }, [slug, userDocuments.length]);
+
+  const handleQuickAddDoc = async (docName: string) => {
+    const key = `raw:${docName.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "")}`;
+    setAddingDoc(docName);
+    try {
+      await addDocument({ docKey: key, docLabel: docName, isCustom: true });
+    } finally {
+      setAddingDoc(null);
+    }
+  };
 
   if (loading) {
     return (
@@ -253,18 +270,85 @@ export function SchemeDetailPage() {
 
           <section
             id="documents"
-            className="scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs"
+            className="scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-4"
           >
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-lg font-bold text-slate-900">Documents Required</h2>
               {scheme.documentsRequired.length > 0 && (
                 <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
-                  {readyDocsCount} / {scheme.documentsRequired.length} checked
+                  {scheme.documentComparison
+                    ? `${scheme.documentComparison.haveCount} / ${scheme.documentComparison.totalRequired} in your list`
+                    : `${readyDocsCount} / ${scheme.documentsRequired.length} checked`}
                 </span>
               )}
             </div>
 
-            {scheme.documentsRequired.length > 0 ? (
+            {user && scheme.documentComparison && scheme.documentComparison.totalRequired > 0 ? (
+              <div className="space-y-4">
+                {scheme.documentComparison.inYourList.length > 0 && (
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4">
+                    <p className="text-xs font-bold uppercase tracking-wider text-emerald-900 mb-2 flex items-center gap-1.5">
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                      Documents in Your List ({scheme.documentComparison.inYourList.length})
+                    </p>
+                    <ul className="space-y-1.5 text-sm text-emerald-950">
+                      {scheme.documentComparison.inYourList.map((item) => (
+                        <li key={item.requiredDoc} className="flex items-start justify-between gap-2">
+                          <span>✓ {item.requiredDoc}</span>
+                          <span className="text-xs text-emerald-700 shrink-0">
+                            Matched: {item.matchedUserDoc}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {scheme.documentComparison.notInYourList.length > 0 && (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4">
+                    <p className="text-xs font-bold uppercase tracking-wider text-amber-900 mb-2 flex items-center gap-1.5">
+                      <AlertCircle className="h-4 w-4 text-amber-600" />
+                      Needed — Not in Your List ({scheme.documentComparison.notInYourList.length})
+                    </p>
+                    <ul className="space-y-2 text-sm text-amber-950">
+                      {scheme.documentComparison.notInYourList.map((docName) => (
+                        <li key={docName} className="flex items-center justify-between gap-2">
+                          <span>• {docName}</span>
+                          <button
+                            type="button"
+                            disabled={addingDoc === docName}
+                            onClick={() => void handleQuickAddDoc(docName)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-xs font-bold text-slate-800 hover:bg-amber-100 shrink-0 cursor-pointer"
+                          >
+                            <Plus className="h-3 w-3" />
+                            {addingDoc === docName ? "Adding..." : "I have this"}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            ) : (
+              !user &&
+              scheme.documentsRequired.length > 0 && (
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-700">
+                  <span>
+                    Log in and save your documents to see which requirements are already in
+                    your list vs. missing.
+                  </span>
+                  <Link
+                    to="/login"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 font-bold text-white shrink-0"
+                  >
+                    <LogIn className="h-3.5 w-3.5" />
+                    Log In
+                  </Link>
+                </div>
+              )
+            )}
+
+            {scheme.documentsRequired.length > 0 && !user ? (
               <ul className="mt-4 space-y-2">
                 {scheme.documentsRequired.map((doc, idx) => {
                   const checked = Boolean(checkedDocs[idx]);
@@ -292,14 +376,14 @@ export function SchemeDetailPage() {
                   );
                 })}
               </ul>
-            ) : (
+            ) : scheme.documentsRequired.length === 0 ? (
               <div className="mt-3">
                 <RichContent
                   text={scheme.documentsRequiredRaw}
                   emptyFallback="No specific documents listed. Check the official portal guidelines."
                 />
               </div>
-            )}
+            ) : null}
           </section>
         </div>
 

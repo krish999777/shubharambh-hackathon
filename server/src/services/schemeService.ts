@@ -1,4 +1,5 @@
 import { pool } from "../db/pool.js";
+import { compareSchemeDocuments, getUserDocuments } from "./documentService.js";
 import {
   mapSchemeRowToSummary,
   SchemeDetail,
@@ -10,7 +11,7 @@ import {
 const SUMMARY_COLUMNS = `
   id, slug, name, description, ministry, department, level, state,
   categories, beneficiary_types, application_mode, benefit_type,
-  occupation_tags, is_student_scheme, apply_url, official_url,
+  occupation_tags, is_student_scheme, documents_required, apply_url, official_url,
   eligibility_age_min, eligibility_age_max, eligibility_gender,
   eligibility_caste, eligibility_income_max, eligibility_residence,
   eligibility_disability, eligibility_bpl
@@ -47,7 +48,10 @@ export interface FacetsResponse {
   };
 }
 
-export async function listSchemes(params: SchemeListQuery): Promise<{
+export async function listSchemes(
+  params: SchemeListQuery,
+  userId?: number | null
+): Promise<{
   items: SchemeSummary[];
   total: number;
   page: number;
@@ -156,7 +160,9 @@ export async function listSchemes(params: SchemeListQuery): Promise<{
 
   const countValues = values.slice(0, values.length - 2);
 
-  const [countRes, rowsRes] = await Promise.all([
+  const userDocsPromise = userId ? getUserDocuments(userId) : Promise.resolve(null);
+
+  const [countRes, rowsRes, userDocs] = await Promise.all([
     pool.query<{ total: string }>(
       `SELECT COUNT(*)::text AS total FROM schemes ${whereClause}`,
       countValues
@@ -169,13 +175,19 @@ export async function listSchemes(params: SchemeListQuery): Promise<{
        LIMIT ${limitParam} OFFSET ${offsetParam}`,
       values
     ),
+    userDocsPromise,
   ]);
 
   const total = Number.parseInt(countRes.rows[0]?.total ?? "0", 10);
   const totalPages = Math.max(1, Math.ceil(total / params.limit));
 
   return {
-    items: rowsRes.rows.map(mapSchemeRowToSummary),
+    items: rowsRes.rows.map((row) => ({
+      ...mapSchemeRowToSummary(row),
+      documentComparison: userDocs
+        ? compareSchemeDocuments(row.documents_required ?? [], userDocs)
+        : undefined,
+    })),
     total,
     page: params.page,
     limit: params.limit,
@@ -183,11 +195,14 @@ export async function listSchemes(params: SchemeListQuery): Promise<{
   };
 }
 
-export async function getSchemeBySlug(slug: string): Promise<SchemeDetail | null> {
-  const res = await pool.query<SchemeRow>(
-    `SELECT * FROM schemes WHERE slug = $1 LIMIT 1`,
-    [slug]
-  );
+export async function getSchemeBySlug(
+  slug: string,
+  userId?: number | null
+): Promise<SchemeDetail | null> {
+  const [res, userDocs] = await Promise.all([
+    pool.query<SchemeRow>(`SELECT * FROM schemes WHERE slug = $1 LIMIT 1`, [slug]),
+    userId ? getUserDocuments(userId) : Promise.resolve(null),
+  ]);
 
   const row = res.rows[0];
   if (!row) return null;
@@ -218,6 +233,9 @@ export async function getSchemeBySlug(slug: string): Promise<SchemeDetail | null
     documentsRequiredRaw: row.documents_required_raw,
     eligibilityStates: row.eligibility_states ?? [],
     scrapedAt: row.scraped_at,
+    documentComparison: userDocs
+      ? compareSchemeDocuments(row.documents_required ?? [], userDocs)
+      : undefined,
     relatedSchemes: relatedRes.rows.map(mapSchemeRowToSummary),
   };
 }

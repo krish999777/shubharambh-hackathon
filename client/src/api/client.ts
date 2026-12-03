@@ -1,18 +1,33 @@
 import {
+  AuthSessionPayload,
   ChatProfileState,
   ChatResponsePayload,
   ChatTurnMessage,
-  DigiLockerExtractionResult,
-  DigiLockerStatusResponse,
+  DocumentCatalogResponse,
   EligibilityInput,
   EligibilityResponse,
   FacetsResponse,
   SchemeDetail,
   SchemeListParams,
   SchemeListResponse,
+  UserDocumentItem,
 } from "../types/scheme";
 
 const API_BASE = "/api";
+export const AUTH_TOKEN_KEY = "myscheme_auth_token_v1";
+
+function getAuthHeaders(extra?: Record<string, string>): Record<string, string> {
+  const headers: Record<string, string> = { ...(extra ?? {}) };
+  try {
+    const token = localStorage.getItem(AUTH_TOKEN_KEY);
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return headers;
+}
 
 async function handleJson<T>(res: Response): Promise<T> {
   if (!res.ok) {
@@ -60,12 +75,16 @@ export async function fetchSchemes(params: SchemeListParams): Promise<SchemeList
   if (params.page) sp.set("page", String(params.page));
   if (params.limit) sp.set("limit", String(params.limit));
 
-  const res = await fetch(`${API_BASE}/schemes?${sp.toString()}`);
+  const res = await fetch(`${API_BASE}/schemes?${sp.toString()}`, {
+    headers: getAuthHeaders(),
+  });
   return handleJson<SchemeListResponse>(res);
 }
 
 export async function fetchSchemeBySlug(slug: string): Promise<SchemeDetail> {
-  const res = await fetch(`${API_BASE}/schemes/${encodeURIComponent(slug)}`);
+  const res = await fetch(`${API_BASE}/schemes/${encodeURIComponent(slug)}`, {
+    headers: getAuthHeaders(),
+  });
   return handleJson<SchemeDetail>(res);
 }
 
@@ -74,7 +93,7 @@ export async function matchEligibility(
 ): Promise<EligibilityResponse> {
   const res = await fetch(`${API_BASE}/eligibility/match`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: getAuthHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify(payload),
   });
   return handleJson<EligibilityResponse>(res);
@@ -86,52 +105,79 @@ export async function sendChatMessage(
 ): Promise<ChatResponsePayload> {
   const res = await fetch(`${API_BASE}/chat`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: getAuthHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({ messages, profile }),
   });
   return handleJson<ChatResponsePayload>(res);
 }
 
-export async function fetchDigiLockerStatus(): Promise<DigiLockerStatusResponse> {
-  const res = await fetch(`${API_BASE}/digilocker/status`);
-  return handleJson<DigiLockerStatusResponse>(res);
-}
-
-export async function startOfficialDigiLockerOAuth(): Promise<{
-  configured: boolean;
-  authorizeRedirectUrl?: string;
-  error?: string;
-}> {
-  const res = await fetch(`${API_BASE}/digilocker/authorize`);
-  const data = (await res.json()) as {
-    configured: boolean;
-    authorizeRedirectUrl?: string;
-    error?: string;
-  };
-  return data;
-}
-
-export async function uploadDigiLockerDocuments(
-  files: File[]
-): Promise<DigiLockerExtractionResult> {
-  const fd = new FormData();
-  for (const file of files) {
-    fd.append("documents", file);
-  }
-  const res = await fetch(`${API_BASE}/digilocker/parse-upload`, {
-    method: "POST",
-    body: fd,
-  });
-  return handleJson<DigiLockerExtractionResult>(res);
-}
-
-export async function simulateDigiLocker(
-  personaId: string
-): Promise<DigiLockerExtractionResult> {
-  const res = await fetch(`${API_BASE}/digilocker/simulate`, {
+export async function registerAccount(payload: {
+  email: string;
+  password: string;
+  fullName?: string;
+}): Promise<AuthSessionPayload> {
+  const res = await fetch(`${API_BASE}/auth/register`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ personaId }),
+    body: JSON.stringify(payload),
   });
-  return handleJson<DigiLockerExtractionResult>(res);
+  return handleJson<AuthSessionPayload>(res);
+}
+
+export async function loginAccount(payload: {
+  email: string;
+  password: string;
+}): Promise<AuthSessionPayload> {
+  const res = await fetch(`${API_BASE}/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return handleJson<AuthSessionPayload>(res);
+}
+
+export async function logoutAccount(): Promise<void> {
+  await fetch(`${API_BASE}/auth/logout`, {
+    method: "POST",
+    headers: getAuthHeaders(),
+  });
+}
+
+export async function fetchCurrentUser(): Promise<AuthSessionPayload> {
+  const res = await fetch(`${API_BASE}/auth/me`, {
+    headers: getAuthHeaders(),
+  });
+  return handleJson<AuthSessionPayload>(res);
+}
+
+export async function fetchDocumentCatalog(opts?: {
+  q?: string;
+  category?: string;
+}): Promise<DocumentCatalogResponse> {
+  const sp = new URLSearchParams();
+  if (opts?.q) sp.set("q", opts.q);
+  if (opts?.category) sp.set("category", opts.category);
+  const res = await fetch(`${API_BASE}/documents/catalog?${sp.toString()}`);
+  return handleJson<DocumentCatalogResponse>(res);
+}
+
+export async function addMyDocuments(
+  documents: Array<{ docKey: string; docLabel: string; isCustom?: boolean }>
+): Promise<{ documents: UserDocumentItem[] }> {
+  const res = await fetch(`${API_BASE}/documents/my`, {
+    method: "POST",
+    headers: getAuthHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ documents }),
+  });
+  return handleJson<{ documents: UserDocumentItem[] }>(res);
+}
+
+export async function removeMyDocument(
+  docKey: string
+): Promise<{ documents: UserDocumentItem[] }> {
+  const res = await fetch(`${API_BASE}/documents/my/${encodeURIComponent(docKey)}`, {
+    method: "DELETE",
+    headers: getAuthHeaders(),
+  });
+  return handleJson<{ documents: UserDocumentItem[] }>(res);
 }

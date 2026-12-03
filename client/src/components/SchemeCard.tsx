@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import {
+  AlertCircle,
   ArrowRight,
   Building2,
   CheckCircle2,
@@ -8,24 +9,25 @@ import {
   MapPin,
   Tag,
 } from "lucide-react";
-import { SchemeDocumentReadiness, SchemeSummary } from "../types/scheme";
+import { SchemeDocumentComparison, SchemeSummary } from "../types/scheme";
 
 interface SchemeCardProps {
   scheme: SchemeSummary;
   matchReasons?: string[];
   eligibilityPreview?: string;
-  documentReadiness?: SchemeDocumentReadiness;
+  documentComparison?: SchemeDocumentComparison;
 }
 
 export function SchemeCard({
   scheme,
   matchReasons,
   eligibilityPreview,
-  documentReadiness,
+  documentComparison,
 }: SchemeCardProps) {
   const org = scheme.ministry || scheme.department;
   const { ageMin, ageMax, gender, caste, incomeMax, disability, bpl } =
     scheme.eligibilitySummary;
+  const docComp = documentComparison ?? scheme.documentComparison;
 
   return (
     <article className="group flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition hover:border-emerald-300 hover:shadow-md">
@@ -91,23 +93,64 @@ export function SchemeCard({
           </div>
         )}
 
-        {/* DigiLocker Document Readiness Badge */}
-        {documentReadiness && documentReadiness.totalChecked > 0 && (
-          <div className="mt-3 rounded-xl border border-sky-200 bg-sky-50/70 px-3 py-2 text-xs">
-            <div className="flex items-center justify-between font-semibold text-sky-900">
+        {/* Saved User Document List Comparison (In Your List vs Not In Your List) */}
+        {docComp && docComp.totalRequired > 0 && (
+          <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs space-y-2">
+            <div className="flex items-center justify-between font-bold text-slate-900">
               <span className="inline-flex items-center gap-1.5">
-                <FileCheck2 className="h-3.5 w-3.5 text-sky-700" />
-                DigiLocker Document Readiness
+                <FileCheck2 className="h-3.5 w-3.5 text-emerald-700" />
+                Documents Needed
               </span>
               <span>
-                {documentReadiness.readyCount}/{documentReadiness.totalChecked} Ready
+                {docComp.haveCount}/{docComp.totalRequired} in your list
               </span>
             </div>
-            {documentReadiness.missingDocs.length > 0 && (
-              <p className="mt-1 text-[11px] text-slate-600 line-clamp-1">
-                Missing: {documentReadiness.missingDocs.slice(0, 2).join(", ")}
-                {documentReadiness.missingDocs.length > 2 ? "…" : ""}
-              </p>
+
+            {docComp.inYourList.length > 0 && (
+              <div>
+                <p className="text-[11px] font-semibold text-emerald-800 mb-1">
+                  ✓ Already in your list:
+                </p>
+                <div className="flex flex-wrap gap-1">
+                  {docComp.inYourList.slice(0, 3).map((d) => (
+                    <span
+                      key={d.requiredDoc}
+                      className="rounded bg-emerald-100/80 px-1.5 py-0.5 text-[11px] font-medium text-emerald-900"
+                    >
+                      {d.requiredDoc}
+                    </span>
+                  ))}
+                  {docComp.inYourList.length > 3 && (
+                    <span className="text-[11px] text-emerald-800 font-medium">
+                      +{docComp.inYourList.length - 3} more
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {docComp.notInYourList.length > 0 && (
+              <div>
+                <p className="text-[11px] font-semibold text-amber-800 mb-1 flex items-center gap-1">
+                  <AlertCircle className="h-3 w-3" />
+                  Missing (not in your list):
+                </p>
+                <div className="flex flex-wrap gap-1">
+                  {docComp.notInYourList.slice(0, 3).map((docName) => (
+                    <span
+                      key={docName}
+                      className="rounded bg-amber-100/80 px-1.5 py-0.5 text-[11px] font-medium text-amber-900"
+                    >
+                      {docName}
+                    </span>
+                  ))}
+                  {docComp.notInYourList.length > 3 && (
+                    <span className="text-[11px] text-amber-900 font-medium">
+                      +{docComp.notInYourList.length - 3} more
+                    </span>
+                  )}
+                </div>
+              </div>
             )}
           </div>
         )}

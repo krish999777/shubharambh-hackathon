@@ -73,10 +73,10 @@ export function HomePage() {
                 Ask the assistant
               </Link>
               <Link
-                to="/digilocker"
+                to="/my-documents"
                 className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-5 py-3.5 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/20"
               >
-                DigiLocker auto-fill
+                My documents
               </Link>
               <Link
                 to="/schemes"

@@ -3,8 +3,10 @@ import express from "express";
 import helmet from "helmet";
 import { env } from "./config/env.js";
 import { pool } from "./db/pool.js";
+import { attachOptionalUser } from "./middleware/auth.js";
+import { authRouter } from "./routes/auth.js";
 import { chatRouter } from "./routes/chat.js";
-import { digilockerRouter } from "./routes/digilocker.js";
+import { documentsRouter } from "./routes/documents.js";
 import { eligibilityRouter } from "./routes/eligibility.js";
 import { schemesRouter } from "./routes/schemes.js";
 
@@ -45,10 +47,6 @@ export function createApp() {
           geminiConfigured: Boolean(env.GEMINI_API_KEY),
           jevModel: env.JEV_MODEL,
           openrouterJevConfigured: Boolean(env.OPENROUTER_API_KEY),
-          digilockerMode: env.DIGILOCKER_MODE,
-          digilockerOfficialConfigured: Boolean(
-            env.DIGILOCKER_CLIENT_ID && env.DIGILOCKER_CLIENT_SECRET
-          ),
         },
       });
     } catch (err) {
@@ -56,10 +54,12 @@ export function createApp() {
     }
   });
 
+  app.use("/api", attachOptionalUser);
+  app.use("/api", authRouter);
+  app.use("/api", documentsRouter);
   app.use("/api", schemesRouter);
   app.use("/api", eligibilityRouter);
   app.use("/api", chatRouter);
-  app.use("/api", digilockerRouter);
 
   app.use(
     (

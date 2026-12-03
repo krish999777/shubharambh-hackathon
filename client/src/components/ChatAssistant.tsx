@@ -5,6 +5,7 @@ import {
   Bot,
   Cpu,
   ExternalLink,
+  FileCheck2,
   Mic,
   RotateCcw,
   Send,
@@ -20,16 +21,19 @@ import {
   JevGroundingResult,
   JevQueryRouting,
   SchemeSummary,
+  StructuredChatOutput,
 } from "../types/scheme";
 
 const CHAT_STORAGE_KEY = "myscheme_zero_login_chat_v1";
 const ELIGIBILITY_STORAGE_KEY = "myscheme_eligibility_profile_v1";
 
 interface ChatMessageItem extends ChatTurnMessage {
+  structuredOutput?: StructuredChatOutput;
   schemes?: Array<
     SchemeSummary & {
       matchReasons?: string[];
       benefitsPreview?: string;
+      whyRecommended?: string;
     }
   >;
   jevRouting?: JevQueryRouting;
@@ -38,7 +42,7 @@ interface ChatMessageItem extends ChatTurnMessage {
 }
 
 const STARTER_PROMPTS = [
-  "I am a 20-year-old SC female student in Maharashtra with family income ₹1.8 lakh. What scholarships can I get?",
+  "I am a 20-year-old SC female student in Maharashtra with family income ₹1.8 lakh. What schemes am I eligible for?",
   "Main Uttar Pradesh ka chhota kisan hoon, mere liye kaunsi sarkari yojana hai?",
   "Show loan and subsidy schemes for women starting a small business",
   "Schemes for differently abled citizens in Gujarat",
@@ -65,7 +69,7 @@ export function ChatAssistant({ compact = false, onCloseDrawer }: ChatAssistantP
       {
         role: "assistant",
         content:
-          "Namaste! I am **myScheme Sahayak** (powered by Gemini 4 Hydrogen + TypeSafe Jev).\n\nTell me about yourself in plain English, Hindi, or Hinglish—no login or forms needed! For example, share your **age, state, category, occupation, or income**, and I will find verified schemes for you.",
+          "Namaste! I am **myScheme Sahayak** (powered by Gemini 4 Hydrogen Structured Output + TypeSafe Jev).\n\nTell me about yourself in English, Hindi, or Hinglish (e.g., **age, state, category, occupation, income**). You will get clickable buttons for every recommended scheme and a button to view **all** schemes you are eligible for.",
       },
     ];
   });
@@ -121,7 +125,8 @@ export function ChatAssistant({ compact = false, onCloseDrawer }: ChatAssistantP
         ...prev,
         {
           role: "assistant",
-          content: res.reply,
+          content: res.structuredOutput?.summaryMessage || res.reply,
+          structuredOutput: res.structuredOutput,
           schemes: res.recommendedSchemes,
           jevRouting: res.jevRouting,
           jevGrounding: res.jevGrounding,
@@ -153,7 +158,8 @@ export function ChatAssistant({ compact = false, onCloseDrawer }: ChatAssistantP
     setError(null);
   };
 
-  const openProfileInForm = () => {
+  const openAllEligibleSchemes = (profileOverride?: ChatProfileState) => {
+    const targetProfile = profileOverride ?? profile;
     try {
       const existing = localStorage.getItem(ELIGIBILITY_STORAGE_KEY);
       const base = existing ? (JSON.parse(existing) as Record<string, unknown>) : {};
@@ -161,15 +167,17 @@ export function ChatAssistant({ compact = false, onCloseDrawer }: ChatAssistantP
         ELIGIBILITY_STORAGE_KEY,
         JSON.stringify({
           ...base,
-          ...profile,
+          ...targetProfile,
           includeCentral: true,
+          onlyTailored: false,
+          page: 1,
         })
       );
     } catch {
       // ignore
     }
     if (onCloseDrawer) onCloseDrawer();
-    navigate("/eligibility");
+    navigate("/eligibility?autoMatch=1");
   };
 
   const startVoiceInput = () => {
@@ -234,7 +242,7 @@ export function ChatAssistant({ compact = false, onCloseDrawer }: ChatAssistantP
             <h3 className="text-sm font-bold text-slate-900">
               myScheme AI Sahayak{" "}
               <span className="ml-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 border border-emerald-200">
-                Zero Login
+                Structured Output
               </span>
             </h3>
             <p className="text-[11px] text-slate-500">
@@ -270,10 +278,10 @@ export function ChatAssistant({ compact = false, onCloseDrawer }: ChatAssistantP
           </div>
           <button
             type="button"
-            onClick={openProfileInForm}
-            className="inline-flex items-center gap-1 font-semibold text-emerald-700 hover:text-emerald-900 cursor-pointer"
+            onClick={() => openAllEligibleSchemes()}
+            className="inline-flex items-center gap-1 font-bold text-emerald-700 hover:text-emerald-900 cursor-pointer"
           >
-            Open in Form <ArrowRight className="h-3 w-3" />
+            View All Eligible Schemes <ArrowRight className="h-3 w-3" />
           </button>
         </div>
       )}
@@ -292,7 +300,7 @@ export function ChatAssistant({ compact = false, onCloseDrawer }: ChatAssistantP
             )}
 
             <div
-              className={`max-w-[88%] space-y-2.5 ${
+              className={`max-w-[90%] space-y-3 ${
                 msg.role === "user" ? "items-end" : "items-start"
               }`}
             >
@@ -309,6 +317,22 @@ export function ChatAssistant({ compact = false, onCloseDrawer }: ChatAssistantP
                   <RichContent text={msg.content} />
                 )}
               </div>
+
+              {/* Structured Action: Get ALL Eligible Schemes Button */}
+              {msg.role === "assistant" &&
+                msg.structuredOutput?.shouldShowAllEligibleButton &&
+                msg.structuredOutput.totalEligibleCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => openAllEligibleSchemes()}
+                    className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs sm:text-sm font-bold text-white shadow-sm hover:bg-emerald-700 transition cursor-pointer"
+                  >
+                    <Sparkles className="h-4 w-4" />
+                    Get All {msg.structuredOutput.totalEligibleCount.toLocaleString()}{" "}
+                    Eligible Schemes
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                )}
 
               {/* Jev System One telemetry badges */}
               {msg.role === "assistant" && msg.jevRouting?.enabled && (
@@ -327,57 +351,69 @@ export function ChatAssistant({ compact = false, onCloseDrawer }: ChatAssistantP
                 </div>
               )}
 
-              {/* Inline Recommended Scheme Cards */}
+              {/* Structured Recommended Schemes — Each with a dedicated View Details button */}
               {msg.schemes && msg.schemes.length > 0 && (
                 <div
                   className={`grid gap-2.5 ${
                     compact ? "grid-cols-1" : "sm:grid-cols-2"
                   }`}
                 >
-                  {msg.schemes.slice(0, compact ? 3 : 4).map((sc) => (
+                  {msg.schemes.map((sc) => (
                     <div
                       key={sc.slug}
-                      className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs hover:border-emerald-300 transition"
+                      className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs hover:border-emerald-300 transition"
                     >
-                      <div className="flex items-center justify-between gap-2 text-[10px] font-semibold">
-                        <span className="rounded bg-indigo-50 px-2 py-0.5 text-indigo-700">
-                          {sc.state}
-                        </span>
-                        <span className="text-slate-500">{sc.benefitType}</span>
-                      </div>
-                      <Link
-                        to={`/schemes/${sc.slug}`}
-                        onClick={onCloseDrawer}
-                        className="mt-1.5 block text-sm font-bold text-slate-900 hover:text-emerald-700 line-clamp-2"
-                      >
-                        {sc.name}
-                      </Link>
-                      {sc.matchReasons && sc.matchReasons.length > 0 && (
-                        <div className="mt-2 flex flex-wrap gap-1">
-                          {sc.matchReasons.slice(0, 3).map((r) => (
-                            <span
-                              key={r}
-                              className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-800"
-                            >
-                              {r}
-                            </span>
-                          ))}
+                      <div>
+                        <div className="flex items-center justify-between gap-2 text-[10px] font-semibold">
+                          <span className="rounded bg-indigo-50 px-2 py-0.5 text-indigo-700">
+                            {sc.state}
+                          </span>
+                          <span className="text-slate-500">{sc.benefitType}</span>
                         </div>
-                      )}
-                      <div className="mt-2.5 flex items-center justify-between text-xs pt-2 border-t border-slate-100">
+                        <h4 className="mt-1.5 text-sm font-bold text-slate-900 line-clamp-2">
+                          {sc.name}
+                        </h4>
+                        {sc.whyRecommended && (
+                          <p className="mt-1 text-xs text-slate-600 line-clamp-2">
+                            {sc.whyRecommended}
+                          </p>
+                        )}
+                        {sc.matchReasons && sc.matchReasons.length > 0 && (
+                          <div className="mt-2 flex flex-wrap gap-1">
+                            {sc.matchReasons.slice(0, 3).map((r) => (
+                              <span
+                                key={r}
+                                className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-800"
+                              >
+                                {r}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                        {sc.documentComparison && sc.documentComparison.totalRequired > 0 && (
+                          <p className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700">
+                            <FileCheck2 className="h-3 w-3 text-emerald-600" />
+                            Docs: {sc.documentComparison.haveCount}/
+                            {sc.documentComparison.totalRequired} in your list
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="mt-3 flex items-center justify-between gap-2 pt-2.5 border-t border-slate-100">
                         <Link
                           to={`/schemes/${sc.slug}`}
                           onClick={onCloseDrawer}
-                          className="font-semibold text-emerald-700 hover:underline"
+                          className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-800 transition"
                         >
-                          Details &amp; Docs →
+                          View Details
+                          <ArrowRight className="h-3 w-3" />
                         </Link>
                         {sc.applyUrl && (
                           <a
                             href={sc.applyUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-slate-500 hover:text-slate-800"
+                            className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-800"
                           >
                             Apply <ExternalLink className="h-3 w-3" />
                           </a>
@@ -387,6 +423,24 @@ export function ChatAssistant({ compact = false, onCloseDrawer }: ChatAssistantP
                   ))}
                 </div>
               )}
+
+              {/* Quick Clarifying Question Chips */}
+              {msg.role === "assistant" &&
+                msg.structuredOutput?.clarifyingQuestions &&
+                msg.structuredOutput.clarifyingQuestions.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {msg.structuredOutput.clarifyingQuestions.map((q) => (
+                      <button
+                        key={q}
+                        type="button"
+                        onClick={() => setInput(q)}
+                        className="rounded-lg border border-slate-200 bg-slate-100/80 px-2.5 py-1 text-left text-[11px] font-medium text-slate-700 hover:bg-slate-200 cursor-pointer"
+                      >
+                        {q}
+                      </button>
+                    ))}
+                  </div>
+                )}
             </div>
 
             {msg.role === "user" && (
@@ -400,7 +454,7 @@ export function ChatAssistant({ compact = false, onCloseDrawer }: ChatAssistantP
         {loading && (
           <div className="flex items-center gap-2 text-xs text-slate-500 pl-9">
             <span className="inline-block h-2 w-2 animate-ping rounded-full bg-emerald-500" />
-            Routing via Jev &amp; searching schemes with Gemini 4 Hydrogen...
+            Routing via Jev &amp; generating structured scheme matches with Gemini 4 Hydrogen...
           </div>
         )}
 
@@ -413,7 +467,7 @@ export function ChatAssistant({ compact = false, onCloseDrawer }: ChatAssistantP
         <div ref={endRef} />
       </div>
 
-      {/* Starter Prompts (show when conversation is fresh) */}
+      {/* Starter Prompts */}
       {messages.length <= 1 && (
         <div className="border-t border-slate-200 bg-white px-4 py-2.5">
           <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">

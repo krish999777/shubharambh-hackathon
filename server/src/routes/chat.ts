@@ -27,7 +27,6 @@ const ChatRequestSchema = z.object({
       isStudent: z.boolean().optional(),
       occupation: z.string().max(80).optional(),
       annualIncome: z.number().min(0).max(100_000_000).optional(),
-      verifiedDocTypes: z.array(z.string()).optional(),
     })
     .default({}),
 });
@@ -67,7 +66,10 @@ chatRouter.post("/chat", async (req, res, next) => {
       return;
     }
 
-    const result = await runCitizenChat(parsed.data);
+    const result = await runCitizenChat({
+      ...parsed.data,
+      userId: req.user?.id ?? null,
+    });
     res.json(result);
   } catch (err) {
     next(err);

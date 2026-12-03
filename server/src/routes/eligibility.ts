@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { saveUserProfile } from "../services/authService.js";
 import { matchEligibility } from "../services/eligibilityService.js";
 import { EligibilityInputSchema } from "../types/scheme.js";
 
@@ -15,7 +16,15 @@ eligibilityRouter.post("/eligibility/match", async (req, res, next) => {
       return;
     }
 
-    const result = await matchEligibility(parsed.data);
+    const userId = req.user?.id ?? null;
+    if (userId) {
+      // Persist latest profile for logged-in citizens without failing match on write
+      saveUserProfile(userId, parsed.data).catch((e) =>
+        console.warn("Failed to save user profile:", e)
+      );
+    }
+
+    const result = await matchEligibility(parsed.data, userId);
     res.json(result);
   } catch (err) {
     next(err);

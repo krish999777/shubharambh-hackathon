@@ -19,8 +19,8 @@ Build a fast, faithful, citizen-first clone of **`myscheme.gov.in`** housing the
 | **Full Scheme Directory (4,693 `myscheme.gov.in` schemes)** | **Implemented** | Central + State/UT schemes ingested into PostgreSQL |
 | **Full-Text & Fuzzy Search + Multi-Faceted Filtering** | **Implemented** | PostgreSQL `tsvector` + `pg_trgm` + State, Category, Level, Gender, Caste, Residence, Disability, BPL, Mode filters |
 | **Scheme Detail View** | **Implemented** | Overview, Benefits, Eligibility, Application Process, Interactive Documents Checklist, Official Apply Link |
-| **Multi-Step Eligibility Form ("Find Schemes for You")** | **Implemented** | Guided wizard + Document Readiness badges |
-| **DigiLocker Auto-Fill & Document Readiness** | **Implemented (3-Mode)** | Official PKCE OAuth (requires API Setu entity creds), Real PDF/XML Upload Parser (live now), & Interactive OAuth Simulator (live now) |
+| **Multi-Step Eligibility Form ("Find Schemes for You")** | **Implemented** | Exact 6-step `myscheme.gov.in` questionnaire (Age, Gender, State, Residence, Caste/Minority/Marital, Disability/BPL/Distress, Student/Gov/Employment/Occupation, Income) |
+| **Email + Password Auth & Document List (`/login`, `/my-documents`)** | **Implemented** | Citizens log in, search & select from all scheme documents, and see per-scheme **In Your List** vs. **Not in Your List** comparisons |
 | **Zero-Login Conversational AI Chatbot (`gemini-4-hydrogen`)** | **Implemented** | Natural language slot-filling + deterministic SQL eligibility + `gemini-embedding-001` hybrid RAG |
 | **Jev (`~typesafe/jev-latest` via OpenRouter)** | **Implemented** | Calibrated `Choice`/`Score`/`Noul` batch enrichment, fast chat intent routing, and response grounding guardrails |
 

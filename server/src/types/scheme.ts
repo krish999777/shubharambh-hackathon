@@ -48,10 +48,20 @@ export const EligibilityInputSchema = z.object({
   state: z.string().trim().min(1).max(100).optional(),
   includeCentral: z.boolean().default(true),
   residence: z.enum(["rural", "urban"]).optional(),
-  caste: z.enum(["General", "OBC", "SC", "ST"]).optional(),
+  caste: z.enum(["General", "OBC", "SC", "ST", "PVTG", "DNT"]).optional(),
+  minority: z.boolean().optional(),
+  maritalStatus: z
+    .enum(["Never Married", "Married", "Widowed", "Divorced", "Separated"])
+    .optional(),
   disability: z.boolean().optional(),
+  disabilityPct: z.coerce.number().int().min(0).max(100).optional(),
   bpl: z.boolean().optional(),
+  economicDistress: z.boolean().optional(),
   isStudent: z.boolean().optional(),
+  isGovEmployee: z.boolean().optional(),
+  employmentStatus: z
+    .enum(["Employed", "Unemployed", "Self-Employed / Entrepreneur"])
+    .optional(),
   occupation: z.string().trim().max(80).optional(),
   annualIncome: z.coerce.number().min(0).max(100_000_000).optional(),
   category: z.string().trim().max(120).optional(),
@@ -59,7 +69,6 @@ export const EligibilityInputSchema = z.object({
   applicationMode: z.string().trim().max(80).optional(),
   keyword: z.string().trim().max(150).optional(),
   onlyTailored: z.boolean().default(false),
-  verifiedDocTypes: z.array(z.string().trim().max(40)).optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(50).default(12),
 });
@@ -126,6 +135,13 @@ export interface SchemeSummary {
     residence: string;
     disability: boolean;
     bpl: boolean;
+  };
+  documentComparison?: {
+    totalRequired: number;
+    haveCount: number;
+    missingCount: number;
+    inYourList: Array<{ requiredDoc: string; matchedUserDoc: string }>;
+    notInYourList: string[];
   };
 }
 

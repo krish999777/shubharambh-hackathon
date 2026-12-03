@@ -1,60 +1,97 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { pool } from "../src/db/pool.js";
+import {
+  getUserBySessionToken,
+  loginUser,
+  registerUser,
+  revokeSession,
+} from "../src/services/authService.js";
 import { runCitizenChat } from "../src/services/chatService.js";
 import {
-  evaluateDocumentReadiness,
-  getDigiLockerStatus,
-  simulateDigiLockerConsent,
-} from "../src/services/digilockerService.js";
-import { parseUploadedDigiLockerFiles } from "../src/services/docParserService.js";
+  addUserDocuments,
+  compareSchemeDocuments,
+  removeUserDocument,
+  searchDocumentCatalog,
+} from "../src/services/documentService.js";
+import { matchEligibility } from "../src/services/eligibilityService.js";
 import { classifyCitizenQueryWithJev } from "../src/services/jevService.js";
 
-describe("Phase 2: DigiLocker, Jev, and Gemini 4 Hydrogen", () => {
+describe("Auth, Document Catalog, Eligibility Comparison, Jev & Gemini Hydrogen", () => {
+  const testEmail = `test_${Date.now()}@example.com`;
+  let createdUserId: number | null = null;
+
   afterAll(async () => {
+    if (createdUserId !== null) {
+      await pool.query(`DELETE FROM users WHERE id = $1`, [createdUserId]);
+    }
     await pool.end();
   });
 
-  it("parses DigiLocker XML & text certificates without leaking UID and flags expired income certificates", async () => {
-    const fakeAadhaarXml = Buffer.from(
-      `<OfflinePaperlessKyc><UidData uid="999988887777"><Poi dob="14-06-2004" gender="F"/><Poa state="Maharashtra" vtc="Village Baramati"/></UidData></OfflinePaperlessKyc>`,
-      "utf-8"
-    );
-    const fakeIncomeText = Buffer.from(
-      `INCOME CERTIFICATE\nState: Maharashtra\nAnnual Family Income: Rs. 1,60,000\nIssue Date: 05/01/2024\n`,
-      "utf-8"
-    );
+  it("registers, logs in, manages user documents, and compares scheme requirements", async () => {
+    const reg = await registerUser({
+      email: testEmail,
+      password: "Password123!",
+      fullName: "Test Citizen",
+    });
+    createdUserId = reg.user.id;
+    expect(reg.token.length).toBeGreaterThan(20);
 
-    const res = await parseUploadedDigiLockerFiles([
-      { originalname: "eaadhaar.xml", mimetype: "application/xml", buffer: fakeAadhaarXml },
-      { originalname: "income_certificate.txt", mimetype: "text/plain", buffer: fakeIncomeText },
+    const sessionUser = await getUserBySessionToken(reg.token);
+    expect(sessionUser?.email).toBe(testEmail);
+
+    await revokeSession(reg.token);
+    expect(await getUserBySessionToken(reg.token)).toBeNull();
+
+    const login = await loginUser({ email: testEmail, password: "Password123!" });
+    expect(login.user.id).toBe(createdUserId);
+
+    // Search live PostgreSQL document catalog
+    const catalog = await searchDocumentCatalog({ q: "Aadhaar" });
+    expect(catalog.canonical.some((d) => d.docKey === "aadhaar_card")).toBe(true);
+    expect(catalog.schemeDocuments.length).toBeGreaterThan(0);
+
+    // Add documents to user's saved wallet
+    const added = await addUserDocuments(createdUserId, [
+      { docKey: "aadhaar_card", docLabel: "Aadhaar Card" },
+      { docKey: "income_certificate", docLabel: "Annual Family Income Certificate" },
     ]);
+    expect(added.length).toBe(2);
 
-    expect(res.extractedProfile.gender).toBe("female");
-    expect(res.extractedProfile.state).toBe("Maharashtra");
-    expect(res.extractedProfile.residence).toBe("rural");
-    expect(res.extractedProfile.annualIncome).toBe(160000);
-    expect(res.extractedProfile.age).toBeGreaterThanOrEqual(20);
-    expect(res.verifiedDocTypes).toContain("AADHAAR");
-    expect(res.verifiedDocTypes).toContain("INCOME_CERT");
-    expect(res.warnings.length).toBeGreaterThan(0);
-    expect(JSON.stringify(res)).not.toContain("999988887777");
-  });
-
-  it("computes DigiLocker Document Readiness and Simulator personas", () => {
-    const status = getDigiLockerStatus();
-    expect(status.authorizeUrl).toContain("digilocker.meripehchaan.gov.in");
-
-    const sim = simulateDigiLockerConsent("student_sc_mh");
-    expect(sim.extractedProfile.state).toBe("Maharashtra");
-    expect(sim.extractedProfile.caste).toBe("SC");
-
-    const readiness = evaluateDocumentReadiness(
-      ["Aadhaar Card", "Caste Certificate", "Income Certificate", "Bank Passbook"],
-      sim.verifiedDocTypes
+    // Pure comparison check: splits inYourList vs notInYourList
+    const comp = compareSchemeDocuments(
+      ["Copy of Aadhaar Card", "Income Certificate", "Bank Passbook", "Bonafide Certificate"],
+      added
     );
-    expect(readiness?.readyCount).toBe(3);
-    expect(readiness?.totalChecked).toBe(4);
-    expect(readiness?.missingDocs).toEqual(["Bank Passbook"]);
+    expect(comp.haveCount).toBe(2);
+    expect(comp.missingCount).toBe(2);
+    expect(comp.inYourList.map((i) => i.requiredDoc)).toEqual([
+      "Copy of Aadhaar Card",
+      "Income Certificate",
+    ]);
+    expect(comp.notInYourList).toEqual(["Bank Passbook", "Bonafide Certificate"]);
+
+    // Full eligibility match for logged-in user attaches documentComparison per scheme
+    const matched = await matchEligibility(
+      {
+        age: 20,
+        gender: "female",
+        state: "Maharashtra",
+        includeCentral: true,
+        residence: "rural",
+        caste: "SC",
+        annualIncome: 180000,
+        isStudent: true,
+        onlyTailored: true,
+        page: 1,
+        limit: 5,
+      },
+      createdUserId
+    );
+    expect(matched.userDocumentsCount).toBe(2);
+    expect(matched.items[0].documentComparison).toBeDefined();
+
+    const afterRemove = await removeUserDocument(createdUserId, "income_certificate");
+    expect(afterRemove.length).toBe(1);
   });
 
   it("routes citizen queries with OpenRouter TypeSafe Jev", async () => {
@@ -83,6 +120,9 @@ describe("Phase 2: DigiLocker, Jev, and Gemini 4 Hydrogen", () => {
     expect(chatRes.modelUsed).toBe("gemini-4-hydrogen");
     expect(chatRes.updatedProfile.state).toBe("Maharashtra");
     expect(chatRes.updatedProfile.caste).toBe("SC");
+    expect(chatRes.structuredOutput.shouldShowAllEligibleButton).toBe(true);
+    expect(chatRes.structuredOutput.totalEligibleCount).toBeGreaterThan(0);
+    expect(chatRes.structuredOutput.highlightedSchemes.length).toBeGreaterThan(0);
     expect(chatRes.recommendedSchemes.length).toBeGreaterThan(0);
     expect(chatRes.toolsUsed.length).toBeGreaterThan(0);
     expect(chatRes.reply.length).toBeGreaterThan(20);
