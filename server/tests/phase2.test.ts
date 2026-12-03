@@ -15,6 +15,11 @@ import {
 } from "../src/services/documentService.js";
 import { matchEligibility } from "../src/services/eligibilityService.js";
 import { classifyCitizenQueryWithJev } from "../src/services/jevService.js";
+import { listSchemes } from "../src/services/schemeService.js";
+import {
+  getOrTranslateSchemeDetail,
+  resolveEnglishSearchQuery,
+} from "../src/services/translationService.js";
 
 describe("Auth, Document Catalog, Eligibility Comparison, Jev & Gemini Hydrogen", () => {
   const testEmail = `test_${Date.now()}@example.com`;
@@ -127,4 +132,41 @@ describe("Auth, Document Catalog, Eligibility Comparison, Jev & Gemini Hydrogen"
     expect(chatRes.toolsUsed.length).toBeGreaterThan(0);
     expect(chatRes.reply.length).toBeGreaterThan(20);
   }, 35_000);
+
+  it("supports Hindi search queries, scheme translation caching, and Marathi structured AI chat", async () => {
+    const resolvedKw = await resolveEnglishSearchQuery("शेतकरी");
+    expect(resolvedKw.toLowerCase()).toContain("farmer");
+
+    const hiSearch = await listSchemes({
+      q: "किसान",
+      category: [],
+      includeCentral: false,
+      sort: "relevance",
+      lang: "hi",
+      page: 1,
+      limit: 3,
+    });
+    expect(hiSearch.total).toBeGreaterThan(0);
+
+    const sampleSlug = hiSearch.items[0].slug;
+    const translatedDetail = await getOrTranslateSchemeDetail(sampleSlug, "hi");
+    expect(translatedDetail).not.toBeNull();
+    expect(/[\u0900-\u097F]/.test(translatedDetail!.name)).toBe(true);
+
+    const marathiChat = await runCitizenChat({
+      messages: [
+        {
+          role: "user",
+          content: "मी महाराष्ट्रातील २० वर्षांची विद्यार्थिनी आहे. शिष्यवृत्ती सांगा.",
+        },
+      ],
+      profile: {},
+      language: "mr",
+    });
+
+    expect(/[\u0900-\u097F]/.test(marathiChat.structuredOutput.summaryMessage)).toBe(true);
+    expect(marathiChat.structuredOutput.shouldShowAllEligibleButton).toBe(true);
+    expect(marathiChat.recommendedSchemes.length).toBeGreaterThan(0);
+    expect(/[\u0900-\u097F]/.test(marathiChat.recommendedSchemes[0].name)).toBe(true);
+  }, 45_000);
 });

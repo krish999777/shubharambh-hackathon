@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
@@ -10,10 +10,23 @@ import {
   RotateCcw,
   Sparkles,
 } from "lucide-react";
-import { fetchFacets, matchEligibility } from "../api/client";
+import {
+  fetchFacets,
+  matchEligibility,
+  translateSchemeSummaries,
+} from "../api/client";
 import { Pagination } from "../components/Pagination";
 import { SchemeCard } from "../components/SchemeCard";
 import { useAuth } from "../context/AuthContext";
+import { useLanguage } from "../context/LanguageContext";
+import {
+  tCaste,
+  tCategory,
+  tGender,
+  tOccupation,
+  tResidence,
+  tState,
+} from "../i18n/taxonomies";
 import {
   EligibilityInput,
   EligibilityResponse,
@@ -49,16 +62,9 @@ const DEFAULT_FORM: EligibilityInput = {
   limit: 12,
 };
 
-const INCOME_PRESETS = [
-  { label: "Up to ₹1 Lakh", value: 100000 },
-  { label: "Up to ₹2.5 Lakh", value: 250000 },
-  { label: "Up to ₹5 Lakh", value: 500000 },
-  { label: "Up to ₹8 Lakh", value: 800000 },
-  { label: "Above ₹8 Lakh", value: 1500000 },
-];
-
 export function EligibilityPage() {
   const { user, userDocuments, savedProfile } = useAuth();
+  const { language, t } = useLanguage();
   const [searchParams] = useSearchParams();
   const isAutoMatch = searchParams.get("autoMatch") === "1";
 
@@ -80,6 +86,8 @@ export function EligibilityPage() {
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const prevLangRef = useRef(language);
+  const runIdRef = useRef(0);
 
   useEffect(() => {
     fetchFacets()
@@ -87,12 +95,79 @@ export function EligibilityPage() {
       .catch((err) => console.error("Failed to load facets:", err));
   }, []);
 
+  const runMatch = async (payload: EligibilityInput) => {
+    const reqId = ++runIdRef.current;
+    setLoading(true);
+    setError(null);
+    try {
+      const cleanPayload: EligibilityInput = {
+        ...payload,
+        state: payload.state || undefined,
+        occupation: payload.occupation || undefined,
+        keyword: payload.keyword?.trim() || undefined,
+        disabilityPct: payload.disability ? payload.disabilityPct : undefined,
+        lang: language,
+      };
+      const data = await matchEligibility(cleanPayload);
+      if (runIdRef.current !== reqId) return;
+      setResults(data);
+      setSubmitted(true);
+      setLoading(false);
+
+      if (language === "hi" || language === "mr") {
+        const untranslatedSlugs = data.items
+          .filter((item) => !item.isTranslated)
+          .map((item) => item.slug);
+        if (untranslatedSlugs.length > 0) {
+          translateSchemeSummaries(untranslatedSlugs, language)
+            .then((map) => {
+              if (runIdRef.current !== reqId || Object.keys(map).length === 0) return;
+              setResults((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      items: prev.items.map((item) => {
+                        const tr = map[item.slug];
+                        return tr
+                          ? {
+                              ...item,
+                              name: tr.name,
+                              description: tr.description || item.description,
+                              ministry: tr.ministry ?? item.ministry,
+                              isTranslated: true,
+                            }
+                          : item;
+                      }),
+                    }
+                  : prev
+              );
+            })
+            .catch((err) => console.warn("Eligibility batch translation failed:", err));
+        }
+      }
+    } catch (err: unknown) {
+      if (runIdRef.current !== reqId) return;
+      setError(err instanceof Error ? err.message : "Failed to evaluate eligibility");
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
     if (isAutoMatch && !submitted) {
       void runMatch(form);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAutoMatch]);
+
+  useEffect(() => {
+    if (prevLangRef.current !== language) {
+      prevLangRef.current = language;
+      if (submitted) {
+        void runMatch(form);
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [language, submitted]);
 
   useEffect(() => {
     if (savedProfile && !submitted && !isAutoMatch) {
@@ -107,27 +182,6 @@ export function EligibilityPage() {
       // ignore storage errors
     }
   }, [form]);
-
-  const runMatch = async (payload: EligibilityInput) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const cleanPayload: EligibilityInput = {
-        ...payload,
-        state: payload.state || undefined,
-        occupation: payload.occupation || undefined,
-        keyword: payload.keyword?.trim() || undefined,
-        disabilityPct: payload.disability ? payload.disabilityPct : undefined,
-      };
-      const data = await matchEligibility(cleanPayload);
-      setResults(data);
-      setSubmitted(true);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to evaluate eligibility");
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const updateForm = (patch: Partial<EligibilityInput>) => {
     setForm((prev) => ({ ...prev, ...patch }));
@@ -148,20 +202,31 @@ export function EligibilityPage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  const maritalKeys = [
+    "Never Married",
+    "Married",
+    "Widowed",
+    "Divorced",
+    "Separated",
+  ] as const;
+
+  const employmentKeys = [
+    "Employed",
+    "Unemployed",
+    "Self-Employed / Entrepreneur",
+  ] as const;
+
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
       <div className="mb-8 text-center max-w-2xl mx-auto">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800 border border-emerald-200">
           <Sparkles className="h-3.5 w-3.5" />
-          myScheme Eligibility Questionnaire
+          {t.eligibility.badge}
         </span>
         <h1 className="mt-3 text-3xl font-extrabold text-slate-900">
-          Find Schemes For You
+          {t.eligibility.title}
         </h1>
-        <p className="mt-2 text-sm text-slate-600">
-          Answer 6 quick steps just like myscheme.gov.in to discover matching Central and
-          State/UT schemes.
-        </p>
+        <p className="mt-2 text-sm text-slate-600">{t.eligibility.subtitle}</p>
       </div>
 
       {/* Wizard Form View */}
@@ -173,15 +238,11 @@ export function EligibilityPage() {
               <FileText className="h-4 w-4 text-emerald-600 shrink-0" />
               {user ? (
                 <span>
-                  Logged in as <strong>{user.email}</strong> ({userDocuments.length}{" "}
-                  documents in your list). Eligible schemes will highlight which documents
-                  you have vs. need.
+                  {t.eligibility.loggedInPrefix} <strong>{user.email}</strong> (
+                  {userDocuments.length} {t.eligibility.docsInListMid}
                 </span>
               ) : (
-                <span>
-                  Log in to compare required scheme documents against your own saved
-                  document list.
-                </span>
+                <span>{t.eligibility.guestPrompt}</span>
               )}
             </div>
             <div className="flex items-center gap-2 shrink-0">
@@ -190,7 +251,7 @@ export function EligibilityPage() {
                   to="/my-documents"
                   className="rounded-lg bg-emerald-600 px-3 py-1.5 font-bold text-white hover:bg-emerald-700"
                 >
-                  My Documents ({userDocuments.length})
+                  {t.nav.myDocumentsMobile} ({userDocuments.length})
                 </Link>
               ) : (
                 <Link
@@ -199,7 +260,7 @@ export function EligibilityPage() {
                   className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 font-bold text-white hover:bg-slate-800"
                 >
                   <LogIn className="h-3.5 w-3.5" />
-                  Log In
+                  {t.nav.login}
                 </Link>
               )}
               <Link
@@ -207,7 +268,7 @@ export function EligibilityPage() {
                 className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 font-bold text-slate-800 hover:bg-slate-100"
               >
                 <Bot className="h-3.5 w-3.5" />
-                AI Chat
+                {t.eligibility.aiChatBtn}
               </Link>
             </div>
           </div>
@@ -216,8 +277,13 @@ export function EligibilityPage() {
             {/* Step Progress Bar */}
             <div className="mb-8">
               <div className="flex items-center justify-between text-xs font-semibold text-slate-500 mb-2">
-                <span>Step {step} of 6</span>
-                <span>{Math.round((step / 6) * 100)}% Complete</span>
+                <span>
+                  {t.eligibility.stepPrefix} {step} {t.eligibility.ofTotal}
+                </span>
+                <span>
+                  {Math.round((step / 6) * 100)}
+                  {t.eligibility.completeSuffix}
+                </span>
               </div>
               <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
                 <div
@@ -232,22 +298,20 @@ export function EligibilityPage() {
               <div className="space-y-6">
                 <div>
                   <h2 className="text-xl font-bold text-slate-900">
-                    1. Tell us about yourself (Gender &amp; Age)
+                    {t.eligibility.step1Title}
                   </h2>
-                  <p className="text-sm text-slate-500 mt-1">
-                    Used to filter age-restricted and gender-specific welfare programs.
-                  </p>
+                  <p className="text-sm text-slate-500 mt-1">{t.eligibility.step1Desc}</p>
                 </div>
 
                 <div>
                   <label className="block text-sm font-semibold text-slate-800 mb-2.5">
-                    Gender
+                    {t.eligibility.genderLabel}
                   </label>
                   <div className="grid grid-cols-3 gap-3">
                     {[
-                      { value: "female", label: "Female" },
-                      { value: "male", label: "Male" },
-                      { value: "transgender", label: "Transgender" },
+                      { value: "female", label: t.eligibility.female },
+                      { value: "male", label: t.eligibility.male },
+                      { value: "transgender", label: t.eligibility.transgender },
                     ].map((opt) => (
                       <button
                         key={opt.value}
@@ -274,7 +338,7 @@ export function EligibilityPage() {
                     htmlFor="age-input"
                     className="block text-sm font-semibold text-slate-800 mb-2"
                   >
-                    Age (Years):{" "}
+                    {t.eligibility.ageLabel}{" "}
                     <span className="text-emerald-700 font-bold">{form.age ?? 0}</span>
                   </label>
                   <div className="flex items-center gap-4">
@@ -291,7 +355,7 @@ export function EligibilityPage() {
                       type="number"
                       min={0}
                       max={120}
-                      aria-label="Age in years"
+                      aria-label={t.eligibility.ageLabel}
                       value={form.age ?? ""}
                       onChange={(e) =>
                         updateForm({
@@ -310,11 +374,9 @@ export function EligibilityPage() {
               <div className="space-y-6">
                 <div>
                   <h2 className="text-xl font-bold text-slate-900">
-                    2. Please select your State &amp; Area of Residence
+                    {t.eligibility.step2Title}
                   </h2>
-                  <p className="text-sm text-slate-500 mt-1">
-                    Matches both Central schemes and your State/UT domicile benefits.
-                  </p>
+                  <p className="text-sm text-slate-500 mt-1">{t.eligibility.step2Desc}</p>
                 </div>
 
                 <div>
@@ -322,7 +384,7 @@ export function EligibilityPage() {
                     htmlFor="eligibility-state"
                     className="block text-sm font-semibold text-slate-800 mb-2"
                   >
-                    State / Union Territory
+                    {t.eligibility.stateLabel}
                   </label>
                   <select
                     id="eligibility-state"
@@ -330,10 +392,10 @@ export function EligibilityPage() {
                     onChange={(e) => updateForm({ state: e.target.value })}
                     className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none"
                   >
-                    <option value="">All India (Show Central &amp; All-State Schemes)</option>
+                    <option value="">{t.eligibility.allIndiaOption}</option>
                     {facets?.states.map((st) => (
                       <option key={st.value} value={st.value}>
-                        {st.value}
+                        {tState(st.value, language)}
                       </option>
                     ))}
                   </select>
@@ -345,18 +407,18 @@ export function EligibilityPage() {
                       onChange={(e) => updateForm({ includeCentral: e.target.checked })}
                       className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
                     />
-                    Also include Central Government (All-India) schemes
+                    {t.eligibility.includeCentralLabel}
                   </label>
                 </div>
 
                 <div>
                   <label className="block text-sm font-semibold text-slate-800 mb-2.5">
-                    Area of Residence
+                    {t.eligibility.residenceLabel}
                   </label>
                   <div className="grid grid-cols-2 gap-3">
                     {[
-                      { value: "rural", label: "Rural (Village / Gram Panchayat)" },
-                      { value: "urban", label: "Urban (Town / Municipal Corp)" },
+                      { value: "rural", label: t.eligibility.ruralOption },
+                      { value: "urban", label: t.eligibility.urbanOption },
                     ].map((opt) => (
                       <button
                         key={opt.value}
@@ -385,40 +447,28 @@ export function EligibilityPage() {
               <div className="space-y-6">
                 <div>
                   <h2 className="text-xl font-bold text-slate-900">
-                    3. Social Category, Minority &amp; Marital Status
+                    {t.eligibility.step3Title}
                   </h2>
-                  <p className="text-sm text-slate-500 mt-1">
-                    Identifies category scholarships, minority grants, and widow/marriage
-                    assistance schemes.
-                  </p>
+                  <p className="text-sm text-slate-500 mt-1">{t.eligibility.step3Desc}</p>
                 </div>
 
                 <div>
                   <label className="block text-sm font-semibold text-slate-800 mb-2.5">
-                    You belong to... (Caste / Category)
+                    {t.eligibility.casteLabel}
                   </label>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                    {(
-                      [
-                        { value: "General", label: "General" },
-                        { value: "OBC", label: "Other Backward Class (OBC)" },
-                        { value: "SC", label: "Scheduled Caste (SC)" },
-                        { value: "ST", label: "Scheduled Tribe (ST)" },
-                        { value: "PVTG", label: "PVTG" },
-                        { value: "DNT", label: "De-Notified / Nomadic (DNT)" },
-                      ] as const
-                    ).map((cat) => (
+                    {(["General", "OBC", "SC", "ST", "PVTG", "DNT"] as const).map((cat) => (
                       <button
-                        key={cat.value}
+                        key={cat}
                         type="button"
-                        onClick={() => updateForm({ caste: cat.value })}
+                        onClick={() => updateForm({ caste: cat })}
                         className={`rounded-xl border py-2.5 px-3 text-xs sm:text-sm font-semibold transition cursor-pointer ${
-                          form.caste === cat.value
+                          form.caste === cat
                             ? "border-emerald-600 bg-emerald-50 text-emerald-800 ring-2 ring-emerald-500/20"
                             : "border-slate-200 text-slate-700 hover:bg-slate-50"
                         }`}
                       >
-                        {cat.label}
+                        {tCaste(cat, language)}
                       </button>
                     ))}
                   </div>
@@ -426,15 +476,15 @@ export function EligibilityPage() {
 
                 <div>
                   <label className="block text-sm font-semibold text-slate-800 mb-2">
-                    Do you belong to a notified Minority community?
+                    {t.eligibility.minorityLabel}
                   </label>
                   <div className="grid grid-cols-2 gap-3 max-w-xs">
                     {[
-                      { label: "No", value: false },
-                      { label: "Yes", value: true },
+                      { label: t.common.no, value: false },
+                      { label: t.common.yes, value: true },
                     ].map((opt) => (
                       <button
-                        key={opt.label}
+                        key={String(opt.value)}
                         type="button"
                         onClick={() => updateForm({ minority: opt.value })}
                         className={`rounded-xl border py-2.5 text-sm font-semibold cursor-pointer ${
@@ -454,7 +504,7 @@ export function EligibilityPage() {
                     htmlFor="eligibility-marital"
                     className="block text-sm font-semibold text-slate-800 mb-2"
                   >
-                    Marital Status
+                    {t.eligibility.maritalLabel}
                   </label>
                   <select
                     id="eligibility-marital"
@@ -466,11 +516,11 @@ export function EligibilityPage() {
                     }
                     className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900"
                   >
-                    <option value="Never Married">Never Married</option>
-                    <option value="Married">Married</option>
-                    <option value="Widowed">Widowed</option>
-                    <option value="Divorced">Divorced</option>
-                    <option value="Separated">Separated</option>
+                    {maritalKeys.map((k) => (
+                      <option key={k} value={k}>
+                        {t.eligibility.maritalOptions[k]}
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>
@@ -481,24 +531,22 @@ export function EligibilityPage() {
               <div className="space-y-6">
                 <div>
                   <h2 className="text-xl font-bold text-slate-900">
-                    4. Disability &amp; Household Economic Status
+                    {t.eligibility.step4Title}
                   </h2>
-                  <p className="text-sm text-slate-500 mt-1">
-                    Helps match PwD pensions, assistive devices, and BPL welfare schemes.
-                  </p>
+                  <p className="text-sm text-slate-500 mt-1">{t.eligibility.step4Desc}</p>
                 </div>
 
                 <div>
                   <label className="block text-sm font-semibold text-slate-800 mb-2">
-                    Are you Differently Abled (PwD)?
+                    {t.eligibility.disabilityLabel}
                   </label>
                   <div className="grid grid-cols-2 gap-3 max-w-xs">
                     {[
-                      { label: "No", value: false },
-                      { label: "Yes", value: true },
+                      { label: t.common.no, value: false },
+                      { label: t.common.yes, value: true },
                     ].map((opt) => (
                       <button
-                        key={opt.label}
+                        key={String(opt.value)}
                         type="button"
                         onClick={() => updateForm({ disability: opt.value })}
                         className={`rounded-xl border py-2.5 text-sm font-semibold cursor-pointer ${
@@ -518,7 +566,7 @@ export function EligibilityPage() {
                         htmlFor="disability-pct"
                         className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2"
                       >
-                        Percentage of Disability:{" "}
+                        {t.eligibility.disabilityPctLabel}{" "}
                         <span className="text-emerald-700">{form.disabilityPct ?? 40}%</span>
                       </label>
                       <input
@@ -540,15 +588,15 @@ export function EligibilityPage() {
                 <div className="grid sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-semibold text-slate-800 mb-2">
-                      Do you belong to BPL category?
+                      {t.eligibility.bplLabel}
                     </label>
                     <div className="grid grid-cols-2 gap-2">
                       {[
-                        { label: "No", value: false },
-                        { label: "Yes", value: true },
+                        { label: t.common.no, value: false },
+                        { label: t.common.yes, value: true },
                       ].map((opt) => (
                         <button
-                          key={opt.label}
+                          key={String(opt.value)}
                           type="button"
                           onClick={() => updateForm({ bpl: opt.value })}
                           className={`rounded-xl border py-2.5 text-sm font-semibold cursor-pointer ${
@@ -565,15 +613,15 @@ export function EligibilityPage() {
 
                   <div>
                     <label className="block text-sm font-semibold text-slate-800 mb-2">
-                      Are you in any Economic Distress?
+                      {t.eligibility.distressLabel}
                     </label>
                     <div className="grid grid-cols-2 gap-2">
                       {[
-                        { label: "No", value: false },
-                        { label: "Yes", value: true },
+                        { label: t.common.no, value: false },
+                        { label: t.common.yes, value: true },
                       ].map((opt) => (
                         <button
-                          key={opt.label}
+                          key={String(opt.value)}
                           type="button"
                           onClick={() => updateForm({ economicDistress: opt.value })}
                           className={`rounded-xl border py-2.5 text-sm font-semibold cursor-pointer ${
@@ -596,25 +644,23 @@ export function EligibilityPage() {
               <div className="space-y-6">
                 <div>
                   <h2 className="text-xl font-bold text-slate-900">
-                    5. Education &amp; Employment Status
+                    {t.eligibility.step5Title}
                   </h2>
-                  <p className="text-sm text-slate-500 mt-1">
-                    Used for scholarships, skill training, farmer benefits, and MSME loans.
-                  </p>
+                  <p className="text-sm text-slate-500 mt-1">{t.eligibility.step5Desc}</p>
                 </div>
 
                 <div className="grid sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-semibold text-slate-800 mb-2">
-                      Are you a Student?
+                      {t.eligibility.studentLabel}
                     </label>
                     <div className="grid grid-cols-2 gap-2">
                       {[
-                        { label: "No", value: false },
-                        { label: "Yes", value: true },
+                        { label: t.common.no, value: false },
+                        { label: t.common.yes, value: true },
                       ].map((opt) => (
                         <button
-                          key={opt.label}
+                          key={String(opt.value)}
                           type="button"
                           onClick={() => updateForm({ isStudent: opt.value })}
                           className={`rounded-xl border py-2.5 text-sm font-semibold cursor-pointer ${
@@ -631,15 +677,15 @@ export function EligibilityPage() {
 
                   <div>
                     <label className="block text-sm font-semibold text-slate-800 mb-2">
-                      Are you a Government Employee?
+                      {t.eligibility.govEmployeeLabel}
                     </label>
                     <div className="grid grid-cols-2 gap-2">
                       {[
-                        { label: "No", value: false },
-                        { label: "Yes", value: true },
+                        { label: t.common.no, value: false },
+                        { label: t.common.yes, value: true },
                       ].map((opt) => (
                         <button
-                          key={opt.label}
+                          key={String(opt.value)}
                           type="button"
                           onClick={() => updateForm({ isGovEmployee: opt.value })}
                           className={`rounded-xl border py-2.5 text-sm font-semibold cursor-pointer ${
@@ -657,16 +703,10 @@ export function EligibilityPage() {
 
                 <div>
                   <label className="block text-sm font-semibold text-slate-800 mb-2">
-                    Current Employment Status
+                    {t.eligibility.employmentLabel}
                   </label>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                    {(
-                      [
-                        "Employed",
-                        "Unemployed",
-                        "Self-Employed / Entrepreneur",
-                      ] as const
-                    ).map((st) => (
+                    {employmentKeys.map((st) => (
                       <button
                         key={st}
                         type="button"
@@ -677,7 +717,7 @@ export function EligibilityPage() {
                             : "border-slate-200 text-slate-700 hover:bg-slate-50"
                         }`}
                       >
-                        {st}
+                        {t.eligibility.employmentOptions[st]}
                       </button>
                     ))}
                   </div>
@@ -688,7 +728,7 @@ export function EligibilityPage() {
                     htmlFor="eligibility-occupation"
                     className="block text-sm font-semibold text-slate-800 mb-2"
                   >
-                    Occupation / Target Group (Optional)
+                    {t.eligibility.occupationLabel}
                   </label>
                   <select
                     id="eligibility-occupation"
@@ -696,10 +736,10 @@ export function EligibilityPage() {
                     onChange={(e) => updateForm({ occupation: e.target.value })}
                     className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900"
                   >
-                    <option value="">Any / Not Specific</option>
+                    <option value="">{t.eligibility.occupationAny}</option>
                     {facets?.occupations.map((occ) => (
                       <option key={occ.value} value={occ.value}>
-                        {occ.value}
+                        {tOccupation(occ.value, language)}
                       </option>
                     ))}
                   </select>
@@ -712,19 +752,17 @@ export function EligibilityPage() {
               <div className="space-y-6">
                 <div>
                   <h2 className="text-xl font-bold text-slate-900">
-                    6. Annual Family Income &amp; Preferences
+                    {t.eligibility.step6Title}
                   </h2>
-                  <p className="text-sm text-slate-500 mt-1">
-                    Final step to filter schemes by household income ceiling.
-                  </p>
+                  <p className="text-sm text-slate-500 mt-1">{t.eligibility.step6Desc}</p>
                 </div>
 
                 <div>
                   <label className="block text-sm font-semibold text-slate-800 mb-2">
-                    Annual Family Income (INR)
+                    {t.eligibility.incomeLabel}
                   </label>
                   <div className="flex flex-wrap gap-2 mb-3">
-                    {INCOME_PRESETS.map((preset) => (
+                    {t.eligibility.incomePresets.map((preset) => (
                       <button
                         key={preset.value}
                         type="button"
@@ -742,7 +780,7 @@ export function EligibilityPage() {
                   <input
                     type="number"
                     min={0}
-                    aria-label="Annual family income"
+                    aria-label={t.eligibility.incomeLabel}
                     step={10000}
                     value={form.annualIncome ?? ""}
                     onChange={(e) =>
@@ -751,7 +789,7 @@ export function EligibilityPage() {
                           e.target.value === "" ? undefined : Number(e.target.value),
                       })
                     }
-                    placeholder="Enter exact annual income in ₹"
+                    placeholder={t.eligibility.incomePlaceholder}
                     className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-900"
                   />
                 </div>
@@ -761,14 +799,14 @@ export function EligibilityPage() {
                     htmlFor="eligibility-keyword"
                     className="block text-sm font-semibold text-slate-800 mb-2"
                   >
-                    Optional Keyword (e.g., tractor, scholarship, business, house)
+                    {t.eligibility.keywordLabel}
                   </label>
                   <input
                     id="eligibility-keyword"
                     type="text"
                     value={form.keyword ?? ""}
                     onChange={(e) => updateForm({ keyword: e.target.value })}
-                    placeholder="Leave blank to see all eligible schemes"
+                    placeholder={t.eligibility.keywordPlaceholder}
                     className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-900"
                   />
                 </div>
@@ -790,7 +828,7 @@ export function EligibilityPage() {
                   className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
                 >
                   <ArrowLeft className="h-4 w-4" />
-                  Back
+                  {t.eligibility.back}
                 </button>
               ) : (
                 <button
@@ -799,7 +837,7 @@ export function EligibilityPage() {
                   className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-slate-800 cursor-pointer"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
-                  Reset
+                  {t.common.reset}
                 </button>
               )}
 
@@ -809,7 +847,7 @@ export function EligibilityPage() {
                   onClick={() => setStep((s) => s + 1)}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-6 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-emerald-700 cursor-pointer"
                 >
-                  Next Step
+                  {t.eligibility.nextStep}
                   <ArrowRight className="h-4 w-4" />
                 </button>
               ) : (
@@ -820,7 +858,7 @@ export function EligibilityPage() {
                   className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-60 cursor-pointer"
                 >
                   <CheckCircle2 className="h-4 w-4" />
-                  {loading ? "Finding Schemes..." : "Find My Schemes"}
+                  {loading ? t.eligibility.findingBtn : t.eligibility.findBtn}
                 </button>
               )}
             </div>
@@ -833,53 +871,56 @@ export function EligibilityPage() {
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5">
             <div>
               <h2 className="text-xl font-extrabold text-slate-900">
-                {results ? results.total.toLocaleString() : 0} Eligible Schemes Found
+                {results ? results.total.toLocaleString() : 0}{" "}
+                {t.eligibility.resultsCountSuffix}
               </h2>
               <div className="mt-2 flex flex-wrap gap-2 text-xs font-semibold text-emerald-900">
                 {form.age !== undefined && (
                   <span className="rounded-md bg-white px-2.5 py-1 border border-emerald-200">
-                    Age: {form.age}
+                    {t.card.age}: {form.age}
                   </span>
                 )}
                 {form.gender && (
                   <span className="rounded-md bg-white px-2.5 py-1 border border-emerald-200 capitalize">
-                    {form.gender}
+                    {tGender(form.gender, language)}
                   </span>
                 )}
                 <span className="rounded-md bg-white px-2.5 py-1 border border-emerald-200">
-                  {form.state || "All India"}
+                  {form.state ? tState(form.state, language) : t.eligibility.allIndiaTag}
                 </span>
                 {form.caste && (
                   <span className="rounded-md bg-white px-2.5 py-1 border border-emerald-200">
-                    {form.caste}
+                    {tCaste(form.caste, language)}
                   </span>
                 )}
                 {form.residence && (
                   <span className="rounded-md bg-white px-2.5 py-1 border border-emerald-200 capitalize">
-                    {form.residence}
+                    {tResidence(form.residence, language)}
                   </span>
                 )}
                 {form.annualIncome !== undefined && (
                   <span className="rounded-md bg-white px-2.5 py-1 border border-emerald-200">
-                    Income: ₹{form.annualIncome.toLocaleString("en-IN")}
+                    {t.card.income}: ₹{form.annualIncome.toLocaleString("en-IN")}
                   </span>
                 )}
               </div>
               <p className="mt-2.5 text-xs text-slate-700">
                 {user ? (
                   <>
-                    Document comparison active against your{" "}
-                    <strong>{userDocuments.length} saved documents</strong>.{" "}
+                    {t.eligibility.docCompActivePrefix}{" "}
+                    <strong>
+                      {userDocuments.length} {t.eligibility.docCompActiveSuffix}
+                    </strong>{" "}
                     <Link to="/my-documents" className="font-bold underline text-emerald-800">
-                      Update my document list →
+                      {t.eligibility.updateDocLink}
                     </Link>
                   </>
                 ) : (
                   <>
                     <Link to="/login" className="font-bold underline text-emerald-800">
-                      Log in and add your documents
+                      {t.eligibility.guestDocPromptLink}
                     </Link>{" "}
-                    to see which documents you already have vs. still need on every scheme.
+                    {t.eligibility.guestDocPromptSuffix}
                   </>
                 )}
               </p>
@@ -891,14 +932,14 @@ export function EligibilityPage() {
                 onClick={() => setSubmitted(false)}
                 className="rounded-xl border border-emerald-300 bg-white px-4 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-50 cursor-pointer"
               >
-                Edit Answers
+                {t.eligibility.editAnswers}
               </button>
               <button
                 type="button"
                 onClick={handleReset}
                 className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
               >
-                Start Over
+                {t.eligibility.startOver}
               </button>
             </div>
           </div>
@@ -907,18 +948,18 @@ export function EligibilityPage() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4">
             <div className="flex flex-wrap items-center gap-2">
               {[
-                { label: "All Levels", value: undefined },
+                { label: t.eligibility.allLevelsTab, value: undefined },
                 {
-                  label: `Central (${results?.breakdown.central ?? 0})`,
+                  label: `${t.sidebar.levelCentral} (${results?.breakdown.central ?? 0})`,
                   value: "Central" as const,
                 },
                 {
-                  label: `State / UT (${results?.breakdown.state ?? 0})`,
+                  label: `${t.sidebar.levelState} (${results?.breakdown.state ?? 0})`,
                   value: "State/ UT" as const,
                 },
               ].map((tab) => (
                 <button
-                  key={tab.label}
+                  key={String(tab.value)}
                   type="button"
                   onClick={() =>
                     handleResultFilterChange({ level: tab.value, page: 1 })
@@ -946,7 +987,7 @@ export function EligibilityPage() {
                 }
                 className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
               />
-              Show strictly tailored matches only
+              {t.eligibility.onlyTailoredLabel}
             </label>
           </div>
 
@@ -964,7 +1005,7 @@ export function EligibilityPage() {
                     : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                 }`}
               >
-                All Categories
+                {t.eligibility.allCategoriesPill}
               </button>
               {results.breakdown.categories.map((cat) => (
                 <button
@@ -982,7 +1023,7 @@ export function EligibilityPage() {
                       : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                   }`}
                 >
-                  {cat.value} ({cat.count})
+                  {tCategory(cat.value, language)} ({cat.count})
                 </button>
               ))}
             </div>
@@ -1024,12 +1065,9 @@ export function EligibilityPage() {
           ) : (
             <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center">
               <p className="text-lg font-bold text-slate-900">
-                No schemes matched all selected constraints
+                {t.eligibility.noMatchedTitle}
               </p>
-              <p className="mt-1 text-sm text-slate-600">
-                Try disabling &quot;strictly tailored matches only&quot; or adjusting your
-                keyword/category filter.
-              </p>
+              <p className="mt-1 text-sm text-slate-600">{t.eligibility.noMatchedDesc}</p>
             </div>
           )}
         </div>

@@ -12,10 +12,13 @@ import {
 } from "lucide-react";
 import { fetchDocumentCatalog } from "../api/client";
 import { useAuth } from "../context/AuthContext";
+import { useLanguage } from "../context/LanguageContext";
+import { tCanonicalDoc, tDocCategory } from "../i18n/taxonomies";
 import { CatalogDocumentItem, DocumentCatalogResponse } from "../types/scheme";
 
 export function MyDocumentsPage() {
   const { user, userDocuments, loadingAuth, addDocument, removeDocument } = useAuth();
+  const { language, t } = useLanguage();
 
   const [catalog, setCatalog] = useState<DocumentCatalogResponse | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
@@ -47,7 +50,7 @@ export function MyDocumentsPage() {
   if (loadingAuth) {
     return (
       <div className="mx-auto max-w-5xl px-4 py-16 text-center text-sm text-slate-600">
-        Loading your account...
+        {t.documents.loadingAccount}
       </div>
     );
   }
@@ -58,13 +61,9 @@ export function MyDocumentsPage() {
         <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
           <FileText className="mx-auto h-10 w-10 text-emerald-600" />
           <h1 className="mt-4 text-2xl font-extrabold text-slate-900">
-            Log In to Manage Your Document List
+            {t.documents.gateTitle}
           </h1>
-          <p className="mt-2 text-sm text-slate-600">
-            Sign in with your email and password to select all documents you already own.
-            Every eligible scheme will then show which documents are{" "}
-            <strong>in your list</strong> and which ones are <strong>not in your list</strong>.
-          </p>
+          <p className="mt-2 text-sm text-slate-600">{t.documents.gateDesc}</p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <Link
               to="/login"
@@ -72,13 +71,13 @@ export function MyDocumentsPage() {
               className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-3 text-sm font-bold text-white hover:bg-emerald-700"
             >
               <LogIn className="h-4 w-4" />
-              Log In / Create Account
+              {t.documents.gateLoginBtn}
             </Link>
             <Link
               to="/eligibility"
               className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-100"
             >
-              Continue to Form Without Login
+              {t.documents.gateGuestBtn}
             </Link>
           </div>
         </div>
@@ -109,7 +108,7 @@ export function MyDocumentsPage() {
     e.preventDefault();
     const trimmed = customDocInput.trim();
     if (!trimmed) return;
-    const key = `custom:${trimmed.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "")}`;
+    const key = `custom:${trimmed.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") || Date.now()}`;
     setBusyKey(key);
     try {
       await addDocument({ docKey: key, docLabel: trimmed, isCustom: true });
@@ -126,22 +125,19 @@ export function MyDocumentsPage() {
         <div>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800 border border-emerald-200">
             <CheckCircle2 className="h-3.5 w-3.5" />
-            Signed in as {user.email}
+            {t.documents.signedInAs} {user.email}
           </span>
           <h1 className="mt-2.5 text-2xl sm:text-3xl font-extrabold text-slate-900">
-            My Documents List ({userDocuments.length})
+            {t.documents.pageTitle} ({userDocuments.length})
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Search and add all documents you currently have. Every eligible scheme will
-            automatically highlight what is in your list vs. what you still need.
-          </p>
+          <p className="mt-1 text-sm text-slate-600">{t.documents.pageSubtitle}</p>
         </div>
 
         <Link
           to="/eligibility"
           className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white shadow-sm hover:bg-emerald-700 shrink-0"
         >
-          Check Eligible Schemes &amp; Missing Docs
+          {t.documents.checkEligibleBtn}
           <ArrowRight className="h-4 w-4" />
         </Link>
       </div>
@@ -152,34 +148,38 @@ export function MyDocumentsPage() {
           <div className="sticky top-24 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h2 className="text-base font-extrabold text-slate-900">
-                Documents in Your List ({userDocuments.length})
+                {t.documents.inYourListHeading} ({userDocuments.length})
               </h2>
             </div>
 
             {userDocuments.length === 0 ? (
               <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-4 text-xs text-slate-600">
-                You haven&apos;t added any documents yet. Select documents from the catalog
-                on the right or search for any specific document.
+                {t.documents.emptyList}
               </p>
             ) : (
               <ul className="max-h-[420px] space-y-2 overflow-y-auto pr-1">
-                {userDocuments.map((doc) => (
-                  <li
-                    key={doc.docKey}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-xs"
-                  >
-                    <span className="font-semibold text-slate-900">{doc.docLabel}</span>
-                    <button
-                      type="button"
-                      disabled={busyKey === doc.docKey}
-                      onClick={() => void removeDocument(doc.docKey)}
-                      className="rounded p-1 text-slate-500 hover:bg-white hover:text-rose-700 cursor-pointer"
-                      aria-label={`Remove ${doc.docLabel}`}
+                {userDocuments.map((doc) => {
+                  const localized = tCanonicalDoc(doc.docKey, doc.docLabel, "", language);
+                  return (
+                    <li
+                      key={doc.docKey}
+                      className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-xs"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </li>
-                ))}
+                      <span className="font-semibold text-slate-900">
+                        {doc.isCustom ? doc.docLabel : localized.label}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={busyKey === doc.docKey}
+                        onClick={() => void removeDocument(doc.docKey)}
+                        className="rounded p-1 text-slate-500 hover:bg-white hover:text-rose-700 cursor-pointer"
+                        aria-label={`Remove ${doc.docLabel}`}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             )}
 
@@ -192,7 +192,7 @@ export function MyDocumentsPage() {
                 htmlFor="custom-doc-input"
                 className="block text-xs font-bold uppercase tracking-wider text-slate-500"
               >
-                Add Other / Custom Document
+                {t.documents.addCustomLabel}
               </label>
               <div className="flex gap-2">
                 <input
@@ -200,7 +200,7 @@ export function MyDocumentsPage() {
                   type="text"
                   value={customDocInput}
                   onChange={(e) => setCustomDocInput(e.target.value)}
-                  placeholder="e.g. NCC Certificate"
+                  placeholder={t.documents.addCustomPlaceholder}
                   className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900"
                 />
                 <button
@@ -209,7 +209,7 @@ export function MyDocumentsPage() {
                   className="inline-flex items-center gap-1 rounded-xl bg-slate-900 px-3 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  Add
+                  {t.documents.addBtn}
                 </button>
               </div>
             </form>
@@ -223,11 +223,11 @@ export function MyDocumentsPage() {
             <div className="relative">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
               <input
-                aria-label="Search all scheme documents"
+                aria-label={t.documents.searchCatalogPlaceholder}
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search any document needed across 4,693 schemes (e.g., Aadhaar, Income, Samagra, Khasra, Bonafide, Ration)..."
+                placeholder={t.documents.searchCatalogPlaceholder}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none"
               />
             </div>
@@ -242,7 +242,7 @@ export function MyDocumentsPage() {
                     : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                 }`}
               >
-                All Categories
+                {t.documents.allCategories}
               </button>
               {(catalog?.categories ?? []).map((cat) => (
                 <button
@@ -257,7 +257,7 @@ export function MyDocumentsPage() {
                       : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                   }`}
                 >
-                  {cat}
+                  {tDocCategory(cat, language)}
                 </button>
               ))}
             </div>
@@ -266,12 +266,9 @@ export function MyDocumentsPage() {
           {/* Standard Document Groups */}
           <div>
             <h2 className="text-lg font-extrabold text-slate-900">
-              Common Documents Used Across Schemes
+              {t.documents.commonHeading}
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Selecting a standard document automatically matches all spelling &amp; format
-              variations (e.g., &quot;Copy of Aadhaar&quot;, &quot;Bank Account Details&quot;).
-            </p>
+            <p className="text-xs text-slate-500 mt-0.5">{t.documents.commonSub}</p>
 
             {loadingCatalog ? (
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -286,6 +283,12 @@ export function MyDocumentsPage() {
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 {(catalog?.canonical ?? []).map((item) => {
                   const owned = ownedKeys.has(item.docKey);
+                  const localized = tCanonicalDoc(
+                    item.docKey,
+                    item.label,
+                    item.description,
+                    language
+                  );
                   return (
                     <div
                       key={item.docKey}
@@ -297,12 +300,17 @@ export function MyDocumentsPage() {
                     >
                       <div>
                         <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                          {item.category}
+                          {tDocCategory(item.category, language)}
                         </span>
-                        <h3 className="text-sm font-bold text-slate-900">{item.label}</h3>
-                        <p className="mt-1 text-xs text-slate-600">{item.description}</p>
+                        <h3 className="text-sm font-bold text-slate-900">
+                          {localized.label}
+                        </h3>
+                        <p className="mt-1 text-xs text-slate-600">
+                          {localized.description}
+                        </p>
                         <p className="mt-1.5 text-[11px] font-semibold text-emerald-700">
-                          Used in {item.schemesCount.toLocaleString()} schemes
+                          {t.documents.usedInPrefix ? `${t.documents.usedInPrefix} ` : ""}
+                          {item.schemesCount.toLocaleString()} {t.documents.usedInSuffix}
                         </p>
                       </div>
 
@@ -319,12 +327,12 @@ export function MyDocumentsPage() {
                         {owned ? (
                           <>
                             <Check className="h-3.5 w-3.5" />
-                            Added
+                            {t.documents.addedBtn}
                           </>
                         ) : (
                           <>
                             <Plus className="h-3.5 w-3.5" />
-                            Add
+                            {t.documents.addBtn}
                           </>
                         )}
                       </button>
@@ -340,13 +348,10 @@ export function MyDocumentsPage() {
             <div>
               <h2 className="text-lg font-extrabold text-slate-900">
                 {searchQuery.trim()
-                  ? `Specific Scheme Documents Matching "${searchQuery.trim()}"`
-                  : "Most Frequently Required Documents in Schemes"}
+                  ? `${t.documents.liveMatchingPrefix}${searchQuery.trim()}"`
+                  : t.documents.liveDefaultHeading}
               </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Live entries extracted across all 4,693 schemes—click to add any specific
-                document directly.
-              </p>
+              <p className="text-xs text-slate-500 mt-0.5">{t.documents.liveSub}</p>
 
               <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
                 {catalog.schemeDocuments.map((item) => {
@@ -365,7 +370,7 @@ export function MyDocumentsPage() {
                           {item.label}
                         </p>
                         <p className="text-[11px] text-slate-500">
-                          {item.schemesCount} schemes
+                          {item.schemesCount} {t.documents.schemesCountSuffix}
                         </p>
                       </div>
                       <button
@@ -378,7 +383,7 @@ export function MyDocumentsPage() {
                             : "border border-slate-200 bg-slate-50 text-slate-800 hover:bg-slate-100"
                         }`}
                       >
-                        {owned ? "✓ Added" : "+ Add"}
+                        {owned ? `✓ ${t.documents.addedBtn}` : `+ ${t.documents.addBtn}`}
                       </button>
                     </div>
                   );
