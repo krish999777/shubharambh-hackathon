@@ -181,3 +181,39 @@ export interface UserProfileInput {
 
 ### 7.2 3-Mode DigiLocker Adapter (`official` / `upload` / `simulator`)
 * Pluggable architecture supporting Official MeriPehchaan OAuth 2.0 + PKCE (`digilocker_oauth_states` table), Real DigiLocker PDF/XML Upload (`pdf-parse` + `fast-xml-parser`), and Interactive OAuth Simulator—parsing attributes transiently in memory with zero raw Aadhaar UIDs or PDFs persisted, and evaluating per-scheme **Document Readiness**.
+
+---
+
+## 8. Welfare Intelligence Layer — BenefitStack (Implemented)
+
+BenefitStack is the first of the five welfare-intelligence features. It shares one domain pipeline that the remaining features (Digital Twin, Adaptive Questionnaire, Impact Simulator, AI Navigator) will reuse:
+
+```text
+CitizenProfile (server/src/types/profile.ts — one Zod contract, tri-state facts)
+  → eligibilityEngine.evaluateEligibility()   PASS / FAIL / UNKNOWN per criterion, with evidence
+  → benefitStackService.computeBenefitStack() classify → resolve compatibility → optimise
+  → benefitOptimizer.optimizeBenefits()       exact branch-and-bound
+```
+
+| Module | Responsibility |
+| :--- | :--- |
+| `server/src/services/eligibilityEngine.ts` | Pure, explainable rule evaluator. Unknown facts are UNKNOWN (never pass/fail). Statuses: `ELIGIBLE`, `NEEDS_INFORMATION`, `RESOLVABLE`, `INELIGIBLE`. `criteriaFromSchemeSummary()` maps directory columns into the same criteria (provenance `DATASET_STRUCTURED` / `DATASET_INFERRED`). |
+| `server/src/services/benefitOptimizer.ts` | Exact constrained subset selection: pairwise compatibility (`VERIFIED_COMPATIBLE` / `VERIFIED_INCOMPATIBLE` / `UNKNOWN`, unlisted pairs are UNKNOWN, no transitivity), higher-order `AT_MOST` group limits, disjoint combined caps. Include-first DFS branch-and-bound with greedy warm start and an admissible bound. Results are `PROVEN_OPTIMAL` or, if the node budget runs out, `BEST_FOUND_WITHIN_BUDGET` with the proven upper bound. |
+| `server/src/services/benefitStackService.ts` | Normalises amounts to a 12/36/60-month horizon, separates direct cash from insurance/loans/in-kind, separates entitlements from selection-based/reimbursement benefits, resolves compatibility (explicit rule → exclusion clause → both exclusion lists complete → otherwise UNKNOWN), runs the optimiser, explains exclusions, and evaluates a citizen's manual selection. |
+| `server/src/data/benefitCatalogue.ts` | Curated, evidence-backed Central scheme subset (official quote + URL per fact). Validated at startup by `catalogueIntegrity.ts`. |
+| `server/src/data/syntheticBenefitFixtures.ts` | Clearly labelled synthetic fixture (A/B/C/D). Served only by `/api/benefitstack/demo`; never mixed with curated results. |
+
+### API
+
+| Method & Path | Description |
+| :--- | :--- |
+| `GET /api/benefitstack/catalogue` | Curated catalogue summary with evidence and rules |
+| `POST /api/benefitstack/evaluate` | `{ profile, horizonMonths, selectedIds? }` → recommended optimum, manual-selection evaluation, exclusions with reasons, conditional / non-cash / needs-information / ineligible buckets |
+| `POST /api/benefitstack/demo` | Same response over the synthetic fixture only |
+
+### Frontend
+* `client/src/state/CitizenProfileContext.tsx` — session-level shared profile. The eligibility wizard publishes confirmed facts on submit and reads shared facts on load.
+* `client/src/pages/BenefitStackPage.tsx` (`/benefitstack`) — renders backend decisions only. Requests are debounced, aborted when superseded and sequence-checked so an older response can never overwrite a newer calculation.
+
+### Local development without PostgreSQL
+`npm run db:dev` starts a dev-only embedded PostgreSQL 18 (`embedded-postgres`, data in `server/.pgdata`). It is never imported by the API server.

@@ -4,7 +4,9 @@ import { Bot, X } from "lucide-react";
 import { ChatAssistant } from "./components/ChatAssistant";
 import { Footer } from "./components/Footer";
 import { Navbar } from "./components/Navbar";
+import { BenefitStackPage } from "./pages/BenefitStackPage";
 import { ChatPage } from "./pages/ChatPage";
+import { CitizenProfileProvider } from "./state/CitizenProfileContext";
 import { DigiLockerPage } from "./pages/DigiLockerPage";
 import { EligibilityPage } from "./pages/EligibilityPage";
 import { HomePage } from "./pages/HomePage";
@@ -80,6 +82,7 @@ function NotFoundPage() {
 export function App() {
   return (
     <BrowserRouter>
+      <CitizenProfileProvider>
       <ScrollToTop />
       <div className="flex min-h-screen flex-col">
         <Navbar />
@@ -91,12 +94,14 @@ export function App() {
             <Route path="/eligibility" element={<EligibilityPage />} />
             <Route path="/digilocker" element={<DigiLockerPage />} />
             <Route path="/chat" element={<ChatPage />} />
+            <Route path="/benefitstack" element={<BenefitStackPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </main>
         <Footer />
         <FloatingChatLauncher />
       </div>
+      </CitizenProfileProvider>
     </BrowserRouter>
   );
 }

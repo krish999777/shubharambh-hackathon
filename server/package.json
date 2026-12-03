@@ -12,7 +12,8 @@
     "ingest": "tsx src/scripts/ingest.ts",
     "embed": "tsx src/scripts/embedSchemes.ts",
     "jev:enrich": "tsx src/scripts/jevEnrich.ts",
-    "test": "vitest run"
+    "test": "vitest run",
+    "db:dev": "tsx src/scripts/devDb.ts"
   },
   "dependencies": {
     "@google/genai": "^3.7.0",
@@ -34,6 +35,7 @@
     "@types/node": "^22.10.5",
     "@types/pdf-parse": "^1.1.5",
     "@types/pg": "^8.11.10",
+    "embedded-postgres": "18.7.0-beta.19",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
     "vitest": "^2.1.8"

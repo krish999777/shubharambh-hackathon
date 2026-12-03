@@ -7,3 +7,4 @@ server/data/*.csv
 server/.cache/
 *.log
 .DS_Store
+server/.pgdata/

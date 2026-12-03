@@ -11,6 +11,7 @@ import {
   SchemeListParams,
   SchemeListResponse,
 } from "../types/scheme";
+import type { BenefitStackRequest, BenefitStackResult } from "../types/benefitStack";
 
 const API_BASE = "/api";
 
@@ -90,6 +91,33 @@ export async function sendChatMessage(
     body: JSON.stringify({ messages, profile }),
   });
   return handleJson<ChatResponsePayload>(res);
+}
+
+export async function evaluateBenefitStack(
+  payload: BenefitStackRequest,
+  signal?: AbortSignal
+): Promise<BenefitStackResult> {
+  const res = await fetch(`${API_BASE}/benefitstack/evaluate`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+    signal,
+  });
+  return handleJson<BenefitStackResult>(res);
+}
+
+/** Synthetic algorithm demonstration — never mixed with real scheme results. */
+export async function runBenefitStackDemo(
+  payload: Omit<BenefitStackRequest, "profile">,
+  signal?: AbortSignal
+): Promise<BenefitStackResult> {
+  const res = await fetch(`${API_BASE}/benefitstack/demo`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+    signal,
+  });
+  return handleJson<BenefitStackResult>(res);
 }
 
 export async function fetchDigiLockerStatus(): Promise<DigiLockerStatusResponse> {

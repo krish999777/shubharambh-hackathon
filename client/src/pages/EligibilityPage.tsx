@@ -13,11 +13,44 @@ import {
 import { fetchFacets, matchEligibility } from "../api/client";
 import { Pagination } from "../components/Pagination";
 import { SchemeCard } from "../components/SchemeCard";
+import { useCitizenProfile } from "../state/CitizenProfileContext";
+import type { CitizenProfile } from "../types/benefitStack";
 import {
   EligibilityInput,
   EligibilityResponse,
   FacetsResponse,
 } from "../types/scheme";
+
+/** Profile facts shared between the wizard and the shared citizen profile. */
+function eligibilityFieldsFromProfile(p: CitizenProfile): Partial<EligibilityInput> {
+  const out: Partial<EligibilityInput> = {};
+  if (p.age !== undefined) out.age = p.age;
+  if (p.gender !== undefined) out.gender = p.gender;
+  if (p.state !== undefined) out.state = p.state;
+  if (p.residence !== undefined) out.residence = p.residence;
+  if (p.caste !== undefined) out.caste = p.caste;
+  if (p.disability !== undefined) out.disability = p.disability;
+  if (p.bpl !== undefined) out.bpl = p.bpl;
+  if (p.isStudent !== undefined) out.isStudent = p.isStudent;
+  if (p.occupation !== undefined) out.occupation = p.occupation;
+  if (p.annualIncome !== undefined) out.annualIncome = p.annualIncome;
+  return out;
+}
+
+function profileFieldsFromEligibility(f: EligibilityInput): Partial<CitizenProfile> {
+  return {
+    age: f.age,
+    gender: f.gender,
+    state: f.state || undefined,
+    residence: f.residence,
+    caste: f.caste as CitizenProfile["caste"],
+    disability: f.disability,
+    bpl: f.bpl,
+    isStudent: f.isStudent,
+    occupation: f.occupation || undefined,
+    annualIncome: f.annualIncome,
+  };
+}
 
 const STORAGE_KEY = "myscheme_eligibility_profile_v1";
 const DIGILOCKER_META_KEY = "myscheme_digilocker_sync_v1";
@@ -59,16 +92,19 @@ const INCOME_PRESETS = [
 export function EligibilityPage() {
   const [step, setStep] = useState<number>(1);
   const [facets, setFacets] = useState<FacetsResponse | null>(null);
+  const { profile: sharedProfile, updateProfile, clearFacts } = useCitizenProfile();
   const [form, setForm] = useState<EligibilityInput>(() => {
+    let base = DEFAULT_FORM;
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
-        return { ...DEFAULT_FORM, ...(JSON.parse(saved) as Partial<EligibilityInput>) };
+        base = { ...DEFAULT_FORM, ...(JSON.parse(saved) as Partial<EligibilityInput>) };
       }
     } catch {
       // ignore storage errors
     }
-    return DEFAULT_FORM;
+    // Facts confirmed elsewhere (e.g. BenefitStack) take precedence over stale wizard values.
+    return { ...base, ...eligibilityFieldsFromProfile(sharedProfile) };
   });
 
   const [results, setResults] = useState<EligibilityResponse | null>(null);
@@ -109,6 +145,8 @@ export function EligibilityPage() {
         occupation: payload.occupation || undefined,
         keyword: payload.keyword?.trim() || undefined,
       };
+      // Submitting confirms these facts — publish them to the shared citizen profile.
+      updateProfile(profileFieldsFromEligibility(cleanPayload));
       const data = await matchEligibility(cleanPayload);
       setResults(data);
       setSubmitted(true);
@@ -128,6 +166,18 @@ export function EligibilityPage() {
     setResults(null);
     setSubmitted(false);
     setStep(1);
+    clearFacts([
+      "age",
+      "gender",
+      "state",
+      "residence",
+      "caste",
+      "disability",
+      "bpl",
+      "isStudent",
+      "occupation",
+      "annualIncome",
+    ]);
     localStorage.removeItem(STORAGE_KEY);
     localStorage.removeItem(DIGILOCKER_META_KEY);
   };

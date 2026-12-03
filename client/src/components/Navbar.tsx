@@ -64,6 +64,9 @@ export function Navbar() {
           <NavLink to="/schemes" className={linkClass}>
             All Schemes
           </NavLink>
+          <NavLink to="/benefitstack" className={linkClass}>
+            BenefitStack
+          </NavLink>
           <NavLink to="/digilocker" className={linkClass}>
             DigiLocker
           </NavLink>
@@ -109,6 +112,9 @@ export function Navbar() {
             </NavLink>
             <NavLink to="/schemes" onClick={() => setMobileOpen(false)} className={linkClass}>
               All Schemes Directory
+            </NavLink>
+            <NavLink to="/benefitstack" onClick={() => setMobileOpen(false)} className={linkClass}>
+              BenefitStack Optimiser
             </NavLink>
             <NavLink to="/digilocker" onClick={() => setMobileOpen(false)} className={linkClass}>
               DigiLocker Auto-Fill

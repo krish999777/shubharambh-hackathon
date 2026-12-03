@@ -3,10 +3,12 @@ import express from "express";
 import helmet from "helmet";
 import { env } from "./config/env.js";
 import { pool } from "./db/pool.js";
+import { benefitStackRouter } from "./routes/benefitStack.js";
 import { chatRouter } from "./routes/chat.js";
 import { digilockerRouter } from "./routes/digilocker.js";
 import { eligibilityRouter } from "./routes/eligibility.js";
 import { schemesRouter } from "./routes/schemes.js";
+import { welfareRouter } from "./routes/welfare.js";
 
 export function createApp() {
   const app = express();
@@ -60,6 +62,8 @@ export function createApp() {
   app.use("/api", eligibilityRouter);
   app.use("/api", chatRouter);
   app.use("/api", digilockerRouter);
+  app.use("/api", benefitStackRouter);
+  app.use("/api", welfareRouter);
 
   app.use(
     (
