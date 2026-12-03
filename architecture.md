@@ -162,22 +162,21 @@ export interface UserProfileInput {
 | `GET /api/facets` | Distinct filter options & counts (States, Categories, Castes, Modes, Levels) | — |
 | `GET /api/schemes` | Paginated search + multi-facet filtering + sorting | Zod query schema |
 | `GET /api/schemes/:slug` | Full scheme record + related schemes | Slug validation |
-| `POST /api/eligibility/match` | Deterministic profile matching + `matchReasons` + `documentReadiness` | Zod `EligibilityInputSchema` |
+| `POST /api/auth/register`, `/api/auth/login`, `/api/auth/logout`, `/api/auth/me` | Email + password auth (`crypto.scrypt` + 30-day PostgreSQL session tokens) | Zod auth schemas + Bearer auth |
+| `GET /api/documents/catalog`, `GET/POST/DELETE /api/documents/my` | Searchable canonical + live scheme documents catalog and user document list CRUD | Bearer auth for `/my` |
+| `POST /api/eligibility/match` | Deterministic 6-step profile matching + `matchReasons` + `documentComparison` (`inYourList` vs `notInYourList`) | Zod `EligibilityInputSchema` |
 | `POST /api/chat` | Gemini 4 Hydrogen zero-login chat + Jev router + hybrid RAG tools | Rate-limited Zod schema |
-| `GET /api/digilocker/status` | DigiLocker configuration status & simulator personas | — |
-| `GET /api/digilocker/authorize` | Official MeriPehchaan OAuth 2.0 + PKCE authorize redirect (or 503 if unconfigured) | — |
-| `GET /api/digilocker/callback` | Official OAuth callback token exchange & ephemeral doc parsing | PKCE `state` verification |
-| `POST /api/digilocker/parse-upload` | Ephemeral in-memory DigiLocker PDF/XML extraction | Multer 8MB / 5 files limit |
-| `POST /api/digilocker/simulate` | Interactive DigiLocker OAuth simulator extraction | Zod persona schema |
 
 ---
 
-## 7. AI, Jev & DigiLocker Architecture (Implemented)
+## 7. AI, Jev & User Document Comparison Architecture (Implemented)
 
 ### 7.1 Hybrid AI Layer: **Jev (TypeSafe AI)** + **Gemini 4 Hydrogen** (`gemini-4-hydrogen`) + **Hybrid Vector RAG**
 * **Jev System One (`~typesafe/jev-latest` via OpenRouter `/api/alpha/decisions`):** Runs calibrated `Choice`, `Score`, and `Noul` evaluations for offline batch scheme tagging (`jev_tags` JSONB), sub-500ms online chat intent/profile routing, and post-response English grounding checks.
-* **Gemini 4 Hydrogen (`@google/genai` with `ThinkingLevel.MEDIUM`):** Handles multi-turn tool calling (`update_user_profile`, `find_eligible_schemes`, `search_scheme_knowledge`, `get_scheme_details`) while preserving `thoughtSignature` metadata across rounds.
+* **Gemini 4 Hydrogen (`@google/genai` with `ThinkingLevel.LOW`):** Handles multi-turn tool calling (`update_user_profile`, `find_eligible_schemes`, `search_scheme_knowledge`, `get_scheme_details`) while preserving `thoughtSignature` metadata across rounds.
 * **Hybrid RAG (`gemini-embedding-001` 768-dim stored in PostgreSQL `REAL[]`):** Combines cosine similarity across embedded schemes with PostgreSQL `tsvector` + `pg_trgm` lexical candidates.
 
-### 7.2 3-Mode DigiLocker Adapter (`official` / `upload` / `simulator`)
-* Pluggable architecture supporting Official MeriPehchaan OAuth 2.0 + PKCE (`digilocker_oauth_states` table), Real DigiLocker PDF/XML Upload (`pdf-parse` + `fast-xml-parser`), and Interactive OAuth Simulator—parsing attributes transiently in memory with zero raw Aadhaar UIDs or PDFs persisted, and evaluating per-scheme **Document Readiness**.
+### 7.2 Auth & Per-Scheme Document Comparison (`authService` + `documentService`)
+* Citizens authenticate with email & password (`users` + `user_sessions` + `user_profiles` + `user_documents`).
+* `searchDocumentCatalog` exposes both curated canonical document groups (with real scheme usage counts) and distinct document requirements pulled from all 4,693 PostgreSQL schemes.
+* `compareSchemeDocuments` evaluates every scheme's `documents_required[]` against the user's saved `user_documents`, returning exact `inYourList` matches and `notInYourList` missing items on both `/eligibility` and `/schemes/:slug`.

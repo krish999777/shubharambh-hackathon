@@ -156,7 +156,7 @@ export async function classifyCitizenQueryWithJev(
             scheme_details:
               "User asks specific follow-up details (benefits, documents, deadline, apply link) about a particular named or previously listed scheme.",
             document_help:
-              "User asks about required documents, certificates (income, caste, domicile, Aadhaar), or DigiLocker verification.",
+              "User asks about required documents or certificates (income, caste, domicile, Aadhaar, ration card).",
             general_guidance:
               "Greeting, thanks, or general portal navigation question.",
           },

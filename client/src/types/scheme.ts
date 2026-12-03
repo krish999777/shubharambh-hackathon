@@ -1,3 +1,5 @@
+export type AppLanguage = "en" | "hi" | "mr";
+
 export interface EligibilitySummary {
   ageMin: number | null;
   ageMax: number | null;
@@ -9,11 +11,12 @@ export interface EligibilitySummary {
   bpl: boolean;
 }
 
-export interface SchemeDocumentReadiness {
-  totalChecked: number;
-  readyCount: number;
-  readyDocs: string[];
-  missingDocs: string[];
+export interface SchemeDocumentComparison {
+  totalRequired: number;
+  haveCount: number;
+  missingCount: number;
+  inYourList: Array<{ requiredDoc: string; matchedUserDoc: string }>;
+  notInYourList: string[];
 }
 
 export interface SchemeSummary {
@@ -31,9 +34,11 @@ export interface SchemeSummary {
   benefitType: string;
   occupationTags: string[];
   isStudentScheme: boolean;
+  isTranslated?: boolean;
   applyUrl: string | null;
   officialUrl: string;
   eligibilitySummary: EligibilitySummary;
+  documentComparison?: SchemeDocumentComparison;
 }
 
 export interface SchemeDetail extends SchemeSummary {
@@ -103,6 +108,7 @@ export interface SchemeListParams {
   bpl?: boolean;
   student?: boolean;
   sort?: "relevance" | "name_asc" | "name_desc";
+  lang?: AppLanguage;
   page?: number;
   limit?: number;
 }
@@ -113,10 +119,16 @@ export interface EligibilityInput {
   state?: string;
   includeCentral: boolean;
   residence?: "rural" | "urban";
-  caste?: "General" | "OBC" | "SC" | "ST";
+  caste?: "General" | "OBC" | "SC" | "ST" | "PVTG" | "DNT";
+  minority?: boolean;
+  maritalStatus?: "Never Married" | "Married" | "Widowed" | "Divorced" | "Separated";
   disability?: boolean;
+  disabilityPct?: number;
   bpl?: boolean;
+  economicDistress?: boolean;
   isStudent?: boolean;
+  isGovEmployee?: boolean;
+  employmentStatus?: "Employed" | "Unemployed" | "Self-Employed / Entrepreneur";
   occupation?: string;
   annualIncome?: number;
   category?: string;
@@ -124,9 +136,30 @@ export interface EligibilityInput {
   applicationMode?: string;
   keyword?: string;
   onlyTailored: boolean;
-  verifiedDocTypes?: string[];
+  lang?: AppLanguage;
   page: number;
   limit: number;
+}
+
+export interface TranslatedSchemeDetail {
+  slug: string;
+  lang: "hi" | "mr";
+  name: string;
+  description: string;
+  ministry: string | null;
+  department: string | null;
+  benefits: string;
+  eligibilityText: string;
+  applicationProcess: string;
+  documentsRequired: string[];
+  documentsRequiredRaw: string;
+}
+
+export interface TranslatedSummaryItem {
+  slug: string;
+  name: string;
+  description: string;
+  ministry: string | null;
 }
 
 export interface MatchedSchemeItem extends SchemeSummary {
@@ -134,7 +167,7 @@ export interface MatchedSchemeItem extends SchemeSummary {
   isTailored: boolean;
   matchReasons: string[];
   eligibilityPreview: string;
-  documentReadiness?: SchemeDocumentReadiness;
+  documentComparison?: SchemeDocumentComparison;
 }
 
 export interface EligibilityResponse {
@@ -143,11 +176,49 @@ export interface EligibilityResponse {
   page: number;
   limit: number;
   totalPages: number;
+  userDocumentsCount: number | null;
   breakdown: {
     central: number;
     state: number;
     categories: FacetBucket[];
   };
+}
+
+export interface AuthUser {
+  id: number;
+  email: string;
+  fullName: string;
+  createdAt: string;
+}
+
+export interface UserDocumentItem {
+  id: number;
+  docKey: string;
+  docLabel: string;
+  isCustom: boolean;
+  createdAt: string;
+}
+
+export interface CatalogDocumentItem {
+  docKey: string;
+  label: string;
+  category: string;
+  description: string;
+  schemesCount: number;
+  isCanonical: boolean;
+}
+
+export interface DocumentCatalogResponse {
+  canonical: CatalogDocumentItem[];
+  schemeDocuments: CatalogDocumentItem[];
+  categories: string[];
+}
+
+export interface AuthSessionPayload {
+  token?: string;
+  user: AuthUser;
+  documents: UserDocumentItem[];
+  savedProfile: Partial<EligibilityInput> | null;
 }
 
 export interface ChatTurnMessage {
@@ -167,7 +238,6 @@ export interface ChatProfileState {
   isStudent?: boolean;
   occupation?: string;
   annualIncome?: number;
-  verifiedDocTypes?: string[];
 }
 
 export interface JevQueryRouting {
@@ -188,58 +258,31 @@ export interface JevGroundingResult {
   latencyMs: number;
 }
 
+export interface StructuredChatOutput {
+  summaryMessage: string;
+  shouldShowAllEligibleButton: boolean;
+  totalEligibleCount: number;
+  clarifyingQuestions: string[];
+  highlightedSchemes: Array<{
+    slug: string;
+    name: string;
+    whyRecommended: string;
+  }>;
+}
+
 export interface ChatResponsePayload {
   reply: string;
+  structuredOutput: StructuredChatOutput;
   updatedProfile: ChatProfileState;
   recommendedSchemes: Array<
     SchemeSummary & {
       matchReasons?: string[];
       benefitsPreview?: string;
+      whyRecommended?: string;
     }
   >;
   jevRouting: JevQueryRouting;
   jevGrounding: JevGroundingResult;
   toolsUsed: string[];
   modelUsed: string;
-}
-
-export interface DigiLockerStatusResponse {
-  mode: "official" | "simulator" | "upload";
-  officialConfigured: boolean;
-  authorizeUrl: string;
-  redirectUri: string;
-  officialStatusNote: string;
-  simulatorPersonas: Array<{
-    id: string;
-    title: string;
-    subtitle: string;
-  }>;
-}
-
-export interface ParsedDocumentSummary {
-  fileName: string;
-  docType: string;
-  label: string;
-  extractedFields: string[];
-  issueDate?: string | null;
-  warning?: string | null;
-}
-
-export interface DigiLockerExtractionResult {
-  extractedProfile: {
-    age?: number;
-    gender?: "male" | "female" | "transgender";
-    state?: string;
-    residence?: "rural" | "urban";
-    caste?: "General" | "OBC" | "SC" | "ST";
-    annualIncome?: number;
-    disability?: boolean;
-    bpl?: boolean;
-    isStudent?: boolean;
-  };
-  verifiedDocTypes: string[];
-  documents: ParsedDocumentSummary[];
-  warnings: string[];
-  missingSuggestedFields: string[];
-  fieldSources: Record<string, string>;
 }

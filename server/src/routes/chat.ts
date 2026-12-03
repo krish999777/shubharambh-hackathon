@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { runCitizenChat } from "../services/chatService.js";
+import { SupportedLanguageSchema } from "../types/scheme.js";
 
 export const chatRouter = Router();
 
@@ -14,6 +15,7 @@ const ChatRequestSchema = z.object({
     )
     .min(1)
     .max(24),
+  language: SupportedLanguageSchema.default("en"),
   profile: z
     .object({
       age: z.number().int().min(0).max(120).optional(),
@@ -27,7 +29,6 @@ const ChatRequestSchema = z.object({
       isStudent: z.boolean().optional(),
       occupation: z.string().max(80).optional(),
       annualIncome: z.number().min(0).max(100_000_000).optional(),
-      verifiedDocTypes: z.array(z.string()).optional(),
     })
     .default({}),
 });
@@ -67,7 +68,10 @@ chatRouter.post("/chat", async (req, res, next) => {
       return;
     }
 
-    const result = await runCitizenChat(parsed.data);
+    const result = await runCitizenChat({
+      ...parsed.data,
+      userId: req.user?.id ?? null,
+    });
     res.json(result);
   } catch (err) {
     next(err);

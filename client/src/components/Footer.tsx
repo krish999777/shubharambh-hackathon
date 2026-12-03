@@ -1,7 +1,9 @@
 import { Link } from "react-router-dom";
 import { ExternalLink, Landmark } from "lucide-react";
+import { useLanguage } from "../context/LanguageContext";
 
 export function Footer() {
+  const { t } = useLanguage();
   return (
     <footer className="mt-16 border-t border-slate-200 bg-slate-900 text-slate-300">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
@@ -11,10 +13,10 @@ export function Footer() {
               <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-600">
                 <Landmark className="h-4 w-4" />
               </div>
-              <span className="text-lg font-bold">myScheme Directory</span>
+              <span className="text-lg font-bold">{t.footer.title}</span>
             </div>
             <p className="mt-3 text-sm leading-relaxed text-slate-400">
-              A fast, citizen-friendly clone of{" "}
+              {t.footer.aboutPrefix}{" "}
               <a
                 href="https://www.myscheme.gov.in"
                 target="_blank"
@@ -23,34 +25,33 @@ export function Footer() {
               >
                 myscheme.gov.in
               </a>{" "}
-              aggregating Central &amp; State welfare schemes with structured filters and
-              deterministic eligibility checks.
+              {t.footer.aboutSuffix}
             </p>
           </div>
 
           <div>
             <h4 className="text-sm font-semibold uppercase tracking-wider text-white">
-              Quick Links
+              {t.footer.quickLinks}
             </h4>
             <ul className="mt-3 space-y-2 text-sm">
               <li>
                 <Link to="/schemes" className="hover:text-emerald-400">
-                  Browse All Schemes
+                  {t.footer.browseAll}
                 </Link>
               </li>
               <li>
                 <Link to="/schemes?level=Central" className="hover:text-emerald-400">
-                  Central Government Schemes
+                  {t.footer.centralSchemes}
                 </Link>
               </li>
               <li>
                 <Link to="/schemes?level=State%2F%20UT" className="hover:text-emerald-400">
-                  State / UT Schemes
+                  {t.footer.stateSchemes}
                 </Link>
               </li>
               <li>
                 <Link to="/eligibility" className="hover:text-emerald-400">
-                  Eligibility Checker Form
+                  {t.footer.eligibilityForm}
                 </Link>
               </li>
             </ul>
@@ -58,11 +59,10 @@ export function Footer() {
 
           <div>
             <h4 className="text-sm font-semibold uppercase tracking-wider text-white">
-              Official Source &amp; Disclaimer
+              {t.footer.disclaimerTitle}
             </h4>
             <p className="mt-3 text-sm leading-relaxed text-slate-400">
-              Always verify final guidelines and submit applications directly on the linked
-              official government portal or{" "}
+              {t.footer.disclaimerBody}{" "}
               <a
                 href="https://www.myscheme.gov.in"
                 target="_blank"
@@ -77,8 +77,8 @@ export function Footer() {
         </div>
 
         <div className="mt-10 border-t border-slate-800 pt-6 text-xs text-slate-500 flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>Built with React, TypeScript, Express &amp; PostgreSQL</span>
-          <span>No login required for search or eligibility discovery</span>
+          <span>{t.footer.copyright}</span>
+          <span>{t.footer.noLoginNote}</span>
         </div>
       </div>
     </footer>

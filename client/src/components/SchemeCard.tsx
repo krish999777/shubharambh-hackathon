@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import {
+  AlertCircle,
   ArrowRight,
   Building2,
   CheckCircle2,
@@ -8,24 +9,34 @@ import {
   MapPin,
   Tag,
 } from "lucide-react";
-import { SchemeDocumentReadiness, SchemeSummary } from "../types/scheme";
+import { useLanguage } from "../context/LanguageContext";
+import { tBenefit, tCategory, tGender, tMode, tState } from "../i18n/taxonomies";
+import { SchemeDocumentComparison, SchemeSummary } from "../types/scheme";
 
 interface SchemeCardProps {
   scheme: SchemeSummary;
   matchReasons?: string[];
   eligibilityPreview?: string;
-  documentReadiness?: SchemeDocumentReadiness;
+  documentComparison?: SchemeDocumentComparison;
 }
 
 export function SchemeCard({
   scheme,
   matchReasons,
   eligibilityPreview,
-  documentReadiness,
+  documentComparison,
 }: SchemeCardProps) {
+  const { language, t } = useLanguage();
   const org = scheme.ministry || scheme.department;
   const { ageMin, ageMax, gender, caste, incomeMax, disability, bpl } =
     scheme.eligibilitySummary;
+  const docComp = documentComparison ?? scheme.documentComparison;
+
+  const listCountLabel = docComp
+    ? t.common.inYourListCount
+        .replace("{have}", String(docComp.haveCount))
+        .replace("{total}", String(docComp.totalRequired))
+    : "";
 
   return (
     <article className="group flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition hover:border-emerald-300 hover:shadow-md">
@@ -44,15 +55,15 @@ export function SchemeCard({
             ) : (
               <MapPin className="h-3 w-3" />
             )}
-            {scheme.state}
+            {tState(scheme.state, language)}
           </span>
 
           <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-medium text-slate-700">
-            {scheme.applicationMode}
+            {tMode(scheme.applicationMode, language)}
           </span>
 
           <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 font-medium text-emerald-700">
-            {scheme.benefitType}
+            {tBenefit(scheme.benefitType, language)}
           </span>
         </div>
 
@@ -71,9 +82,7 @@ export function SchemeCard({
 
         {/* Description */}
         <p className="mt-2.5 text-sm leading-relaxed text-slate-600 line-clamp-3">
-          {scheme.description ||
-            eligibilityPreview ||
-            "View scheme details for full benefits and criteria."}
+          {scheme.description || eligibilityPreview || t.card.defaultDesc}
         </p>
 
         {/* Match Reasons (shown in Eligibility Results) */}
@@ -91,23 +100,62 @@ export function SchemeCard({
           </div>
         )}
 
-        {/* DigiLocker Document Readiness Badge */}
-        {documentReadiness && documentReadiness.totalChecked > 0 && (
-          <div className="mt-3 rounded-xl border border-sky-200 bg-sky-50/70 px-3 py-2 text-xs">
-            <div className="flex items-center justify-between font-semibold text-sky-900">
+        {/* Saved User Document List Comparison */}
+        {docComp && docComp.totalRequired > 0 && (
+          <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs space-y-2">
+            <div className="flex items-center justify-between font-bold text-slate-900">
               <span className="inline-flex items-center gap-1.5">
-                <FileCheck2 className="h-3.5 w-3.5 text-sky-700" />
-                DigiLocker Document Readiness
+                <FileCheck2 className="h-3.5 w-3.5 text-emerald-700" />
+                {t.card.docsNeeded}
               </span>
-              <span>
-                {documentReadiness.readyCount}/{documentReadiness.totalChecked} Ready
-              </span>
+              <span>{listCountLabel}</span>
             </div>
-            {documentReadiness.missingDocs.length > 0 && (
-              <p className="mt-1 text-[11px] text-slate-600 line-clamp-1">
-                Missing: {documentReadiness.missingDocs.slice(0, 2).join(", ")}
-                {documentReadiness.missingDocs.length > 2 ? "…" : ""}
-              </p>
+
+            {docComp.inYourList.length > 0 && (
+              <div>
+                <p className="text-[11px] font-semibold text-emerald-800 mb-1">
+                  ✓ {t.card.inYourList}
+                </p>
+                <div className="flex flex-wrap gap-1">
+                  {docComp.inYourList.slice(0, 3).map((d) => (
+                    <span
+                      key={d.requiredDoc}
+                      className="rounded bg-emerald-100/80 px-1.5 py-0.5 text-[11px] font-medium text-emerald-900"
+                    >
+                      {d.requiredDoc}
+                    </span>
+                  ))}
+                  {docComp.inYourList.length > 3 && (
+                    <span className="text-[11px] text-emerald-800 font-medium">
+                      +{docComp.inYourList.length - 3} {t.common.moreSuffix}
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {docComp.notInYourList.length > 0 && (
+              <div>
+                <p className="text-[11px] font-semibold text-amber-800 mb-1 flex items-center gap-1">
+                  <AlertCircle className="h-3 w-3" />
+                  {t.card.missingList}
+                </p>
+                <div className="flex flex-wrap gap-1">
+                  {docComp.notInYourList.slice(0, 3).map((docName) => (
+                    <span
+                      key={docName}
+                      className="rounded bg-amber-100/80 px-1.5 py-0.5 text-[11px] font-medium text-amber-900"
+                    >
+                      {docName}
+                    </span>
+                  ))}
+                  {docComp.notInYourList.length > 3 && (
+                    <span className="text-[11px] text-amber-900 font-medium">
+                      +{docComp.notInYourList.length - 3} {t.common.moreSuffix}
+                    </span>
+                  )}
+                </div>
+              </div>
             )}
           </div>
         )}
@@ -121,7 +169,7 @@ export function SchemeCard({
                 className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700"
               >
                 <Tag className="h-2.5 w-2.5 text-slate-400" />
-                {cat}
+                {tCategory(cat, language)}
               </span>
             ))}
           </div>
@@ -133,12 +181,12 @@ export function SchemeCard({
         <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
           {(ageMin !== null || ageMax !== null) && (
             <span className="rounded bg-slate-50 px-1.5 py-0.5 border border-slate-200">
-              Age: {ageMin ?? 0}–{ageMax ?? "Any"}
+              {t.card.age}: {ageMin ?? 0}–{ageMax ?? t.common.any}
             </span>
           )}
           {gender !== "all" && (
             <span className="rounded bg-slate-50 px-1.5 py-0.5 border border-slate-200 capitalize">
-              {gender}
+              {tGender(gender, language)}
             </span>
           )}
           {caste.length > 0 && (
@@ -148,17 +196,17 @@ export function SchemeCard({
           )}
           {incomeMax !== null && (
             <span className="rounded bg-slate-50 px-1.5 py-0.5 border border-slate-200">
-              Income ≤ ₹{incomeMax.toLocaleString("en-IN")}
+              {t.card.income} ≤ ₹{incomeMax.toLocaleString("en-IN")}
             </span>
           )}
           {disability && (
             <span className="rounded bg-purple-50 px-1.5 py-0.5 border border-purple-200 text-purple-700">
-              PwD
+              {t.card.pwd}
             </span>
           )}
           {bpl && (
             <span className="rounded bg-amber-50 px-1.5 py-0.5 border border-amber-200 text-amber-800">
-              BPL
+              {t.card.bpl}
             </span>
           )}
         </div>
@@ -167,7 +215,7 @@ export function SchemeCard({
           to={`/schemes/${scheme.slug}`}
           className="inline-flex items-center gap-1 text-sm font-semibold text-emerald-700 hover:text-emerald-800"
         >
-          View Details <ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
+          {t.card.viewDetails} <ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
         </Link>
       </div>
     </article>

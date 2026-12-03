@@ -4,10 +4,13 @@ import { Bot, X } from "lucide-react";
 import { ChatAssistant } from "./components/ChatAssistant";
 import { Footer } from "./components/Footer";
 import { Navbar } from "./components/Navbar";
+import { AuthProvider } from "./context/AuthContext";
+import { LanguageProvider, useLanguage } from "./context/LanguageContext";
+import { AuthPage } from "./pages/AuthPage";
 import { ChatPage } from "./pages/ChatPage";
-import { DigiLockerPage } from "./pages/DigiLockerPage";
 import { EligibilityPage } from "./pages/EligibilityPage";
 import { HomePage } from "./pages/HomePage";
+import { MyDocumentsPage } from "./pages/MyDocumentsPage";
 import { SchemeDetailPage } from "./pages/SchemeDetailPage";
 import { SchemesDirectoryPage } from "./pages/SchemesDirectoryPage";
 
@@ -21,6 +24,7 @@ function ScrollToTop() {
 
 function FloatingChatLauncher() {
   const { pathname } = useLocation();
+  const { t } = useLanguage();
   const [open, setOpen] = useState(false);
 
   if (pathname === "/chat") return null;
@@ -34,19 +38,19 @@ function FloatingChatLauncher() {
           className="fixed bottom-5 right-5 z-50 inline-flex items-center gap-2 rounded-full bg-emerald-600 px-5 py-3.5 text-sm font-bold text-white shadow-xl transition hover:bg-emerald-700 cursor-pointer"
         >
           <Bot className="h-5 w-5" />
-          <span>Ask AI (No Login)</span>
+          <span>{t.nav.floatingAskAi}</span>
         </button>
       )}
 
       {open && (
         <div className="fixed bottom-4 right-4 z-50 flex h-[600px] max-h-[82vh] w-[92vw] max-w-md flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl">
           <div className="flex items-center justify-between bg-slate-900 px-4 py-2 text-xs text-white">
-            <span>Zero-Login Scheme Sahayak</span>
+            <span>{t.nav.drawerHeader}</span>
             <button
               type="button"
               onClick={() => setOpen(false)}
               className="rounded p-1 hover:bg-slate-800 cursor-pointer"
-              aria-label="Close chat"
+              aria-label={t.nav.closeChat}
             >
               <X className="h-4 w-4" />
             </button>
@@ -61,17 +65,16 @@ function FloatingChatLauncher() {
 }
 
 function NotFoundPage() {
+  const { t } = useLanguage();
   return (
     <div className="mx-auto max-w-2xl px-4 py-20 text-center">
-      <h1 className="text-3xl font-extrabold text-slate-900">Page Not Found</h1>
-      <p className="mt-2 text-sm text-slate-600">
-        The page you requested does not exist.
-      </p>
+      <h1 className="text-3xl font-extrabold text-slate-900">{t.nav.pageNotFoundTitle}</h1>
+      <p className="mt-2 text-sm text-slate-600">{t.nav.pageNotFoundDesc}</p>
       <Link
         to="/"
         className="mt-6 inline-block rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white"
       >
-        Return Home
+        {t.nav.returnHome}
       </Link>
     </div>
   );
@@ -79,24 +82,30 @@ function NotFoundPage() {
 
 export function App() {
   return (
-    <BrowserRouter>
-      <ScrollToTop />
-      <div className="flex min-h-screen flex-col">
-        <Navbar />
-        <main className="flex-1">
-          <Routes>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/schemes" element={<SchemesDirectoryPage />} />
-            <Route path="/schemes/:slug" element={<SchemeDetailPage />} />
-            <Route path="/eligibility" element={<EligibilityPage />} />
-            <Route path="/digilocker" element={<DigiLockerPage />} />
-            <Route path="/chat" element={<ChatPage />} />
-            <Route path="*" element={<NotFoundPage />} />
-          </Routes>
-        </main>
-        <Footer />
-        <FloatingChatLauncher />
-      </div>
-    </BrowserRouter>
+    <LanguageProvider>
+      <BrowserRouter>
+        <AuthProvider>
+          <ScrollToTop />
+          <div className="flex min-h-screen flex-col">
+            <Navbar />
+            <main className="flex-1">
+              <Routes>
+                <Route path="/" element={<HomePage />} />
+                <Route path="/schemes" element={<SchemesDirectoryPage />} />
+                <Route path="/schemes/:slug" element={<SchemeDetailPage />} />
+                <Route path="/eligibility" element={<EligibilityPage />} />
+                <Route path="/my-documents" element={<MyDocumentsPage />} />
+                <Route path="/login" element={<AuthPage defaultMode="login" />} />
+                <Route path="/register" element={<AuthPage defaultMode="register" />} />
+                <Route path="/chat" element={<ChatPage />} />
+                <Route path="*" element={<NotFoundPage />} />
+              </Routes>
+            </main>
+            <Footer />
+            <FloatingChatLauncher />
+          </div>
+        </AuthProvider>
+      </BrowserRouter>
+    </LanguageProvider>
   );
 }

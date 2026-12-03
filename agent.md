@@ -13,10 +13,10 @@
 1. **Complete Scheme Directory (`myscheme.gov.in` parity):** Ingested 4,693 real Central and State/UT government schemes into PostgreSQL with full metadata, benefits, eligibility text, application steps, required documents, and official apply links.
 2. **Search & Multi-Faceted Filtering:** PostgreSQL Full-Text Search (`tsvector` + GIN) + `pg_trgm` fuzzy matching combined with multi-facet filters (Level, State/UT, Category, Ministry/Department, Benefit Type, Application Mode, Gender, Caste, Residence, Disability, BPL, Student).
 3. **Scheme Detail Pages:** Structured detail views mirroring `myscheme.gov.in` (Details, Benefits, Eligibility, Application Process, Interactive Documents Checklist, Official Links).
-4. **Multi-Step Eligibility Form ("Find Schemes for You"):** Deterministic PostgreSQL eligibility matching across Age, Gender, State, Residence, Caste/Category, Disability, BPL Status, Student Status, Occupation/Employment, and Annual Family Income, plus DigiLocker Document Readiness scoring.
+4. **Multi-Step Eligibility Form ("Find Schemes for You"):** Guided 6-step citizen form mirroring `myscheme.gov.in` (Gender, Age, State, Residence, Caste/Minority/Marital Status, Disability/BPL/Distress, Student/Gov Employee/Occupation, Annual Income) backed by deterministic PostgreSQL filtering.
 5. **Zero-Login Conversational AI Chatbot + Hybrid RAG (`gemini-4-hydrogen` + `gemini-embedding-001`):** Tool-calling assistant grounded strictly in PostgreSQL scheme data, accessible via `/chat` and global floating drawer without login.
 6. **Jev (`~typesafe/jev-latest` via OpenRouter):** System One model running batch scheme enrichment (`jev:enrich`), sub-500ms chat intent/profile routing, and post-response grounding verification.
-7. **3-Mode DigiLocker Auto-Fill & Document Readiness (`/digilocker`):** Official MeriPehchaan PKCE OAuth (`official`), ephemeral in-memory PDF/XML upload parser (`upload`), and interactive OAuth simulator (`simulator`).
+7. **Email + Password Auth & Document Wallet (`/login`, `/my-documents`):** Citizens sign in with email & password (`scrypt` hashed in PostgreSQL), search & select documents from the canonical + live scheme catalog (`user_documents`), and see per-scheme **In Your List** vs. **Not in Your List** comparisons.
 
 ---
 

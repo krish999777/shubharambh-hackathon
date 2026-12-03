@@ -1,8 +1,13 @@
 import { useState, FormEvent } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
-import { Landmark, Menu, Search, Sparkles, X } from "lucide-react";
+import { Languages, Landmark, LogIn, LogOut, Menu, Search, X } from "lucide-react";
+import { useAuth } from "../context/AuthContext";
+import { useLanguage } from "../context/LanguageContext";
+import { AppLanguage } from "../types/scheme";
 
 export function Navbar() {
+  const { user, userDocuments, logout } = useAuth();
+  const { language, setLanguage, t } = useLanguage();
   const [query, setQuery] = useState("");
   const [mobileOpen, setMobileOpen] = useState(false);
   const navigate = useNavigate();
@@ -15,118 +20,175 @@ export function Navbar() {
   };
 
   const linkClass = ({ isActive }: { isActive: boolean }) =>
-    `text-sm font-medium transition-colors px-3 py-2 rounded-lg ${
-      isActive
-        ? "bg-emerald-50 text-emerald-800 font-semibold"
-        : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
-    }`;
+    isActive ? "mast-link mast-link-current" : "mast-link";
+
+  const renderLanguageSelector = (id: string) => (
+    <label className="mast-lang rounded" htmlFor={id}>
+      <Languages size={15} aria-hidden="true" />
+      <select
+        id={id}
+        aria-label={t.langLabel}
+        value={language}
+        onChange={(e) => setLanguage(e.target.value as AppLanguage)}
+      >
+        <option value="en">English</option>
+        <option value="hi">हिन्दी (Hindi)</option>
+        <option value="mr">मराठी (Marathi)</option>
+      </select>
+    </label>
+  );
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
-      {/* Subtle tricolor civic accent strip */}
-      <div className="h-1 w-full bg-gradient-to-r from-[#FF9933] via-slate-200 to-[#138808]" />
-
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
-        <Link to="/" className="flex items-center gap-2.5 shrink-0">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-sm">
-            <Landmark className="h-5 w-5" />
-          </div>
-          <div className="leading-tight">
-            <span className="text-lg font-extrabold tracking-tight text-slate-900">
-              my<span className="text-emerald-600">Scheme</span>
-            </span>
-            <p className="text-[11px] font-medium text-slate-500">
-              Citizen Welfare Directory
-            </p>
-          </div>
+    <header className="civic-mast sticky top-0 z-40">
+      <div className="mast-identity mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <Link to="/" className="mast-brand">
+          <span className="mast-symbol" aria-hidden="true">
+            <Landmark size={26} strokeWidth={1.6} />
+          </span>
+          <span>
+            <strong className="mast-name">myScheme</strong>
+            <span className="mast-caption">{t.nav.brandCaption}</span>
+          </span>
         </Link>
 
-        {/* Quick inline search */}
-        <form
-          onSubmit={handleSearch}
-          className="hidden md:flex flex-1 max-w-md items-center relative"
-        >
-          <Search className="pointer-events-none absolute left-3 h-4 w-4 text-slate-400" />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search schemes (e.g. PM Kisan, Scholarship, Housing)..."
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-          />
-        </form>
+        <div className="mast-tools">
+          <span className="mast-country">
+            <span lang="hi">भारत</span> / {t.nav.indiaLabel.replace("भारत / ", "")}
+          </span>
+          {renderLanguageSelector("desktop-lang-select")}
+          <form onSubmit={handleSearch} className="mast-search" role="search">
+            <input
+              aria-label={t.nav.searchLabel}
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t.nav.searchPlaceholder}
+            />
+            <button type="submit" aria-label={t.nav.searchSubmitLabel}>
+              <Search size={18} />
+            </button>
+          </form>
 
-        {/* Desktop nav */}
-        <nav className="hidden md:flex items-center gap-1.5">
+          {user ? (
+            <div className="flex items-center gap-2 text-xs">
+              <Link
+                to="/my-documents"
+                className="font-semibold text-slate-900 hover:underline truncate max-w-[140px]"
+                title={user.email}
+              >
+                {user.fullName || user.email}
+              </Link>
+              <button
+                type="button"
+                onClick={() => void logout()}
+                className="inline-flex items-center gap-1 rounded border border-slate-300 px-2.5 py-1.5 font-semibold text-slate-800 hover:bg-slate-100 cursor-pointer"
+              >
+                <LogOut size={14} />
+                {t.nav.logout}
+              </button>
+            </div>
+          ) : (
+            <Link
+              to="/login"
+              className="inline-flex items-center gap-1.5 rounded border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-900 hover:bg-slate-100 whitespace-nowrap"
+            >
+              <LogIn size={14} />
+              {t.nav.login}
+            </Link>
+          )}
+        </div>
+
+        {/* Mobile controls: always-visible Language switcher + Menu toggle */}
+        <div className="flex items-center gap-2 lg:hidden">
+          {renderLanguageSelector("mobile-lang-select")}
+          <button
+            type="button"
+            onClick={() => setMobileOpen((prev) => !prev)}
+            className="mast-toggle"
+            aria-expanded={mobileOpen}
+            aria-label={t.nav.toggleMenu}
+          >
+            {mobileOpen ? <X size={18} /> : <Menu size={18} />} {t.nav.menu}
+          </button>
+        </div>
+      </div>
+
+      <div className="mast-bar hidden lg:block">
+        <nav aria-label="Main navigation" className="mx-auto flex max-w-7xl items-stretch px-4 sm:px-6 lg:px-8">
           <NavLink to="/" end className={linkClass}>
-            Home
+            {t.nav.home}
           </NavLink>
           <NavLink to="/schemes" className={linkClass}>
-            All Schemes
+            {t.nav.allSchemes}
           </NavLink>
-          <NavLink to="/digilocker" className={linkClass}>
-            DigiLocker
+          <NavLink to="/my-documents" className={linkClass}>
+            {t.nav.myDocuments}
+            {user ? ` (${userDocuments.length})` : ""}
           </NavLink>
           <NavLink to="/chat" className={linkClass}>
-            AI Chat
+            {t.nav.aiAssistant}
           </NavLink>
-          <Link
-            to="/eligibility"
-            className="ml-1 inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700"
-          >
-            <Sparkles className="h-4 w-4" />
-            Find Schemes
-          </Link>
+          <NavLink to="/eligibility" className="mast-eligibility">
+            {t.nav.checkEligibility}
+          </NavLink>
         </nav>
-
-        {/* Mobile menu toggle */}
-        <button
-          type="button"
-          onClick={() => setMobileOpen((prev) => !prev)}
-          className="md:hidden rounded-lg p-2 text-slate-600 hover:bg-slate-100"
-          aria-label="Toggle navigation menu"
-        >
-          {mobileOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
-        </button>
       </div>
 
       {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="border-t border-slate-200 bg-white px-4 py-4 md:hidden space-y-3">
+        <div className="mast-drawer border-t border-slate-200 px-4 py-4 lg:hidden space-y-3">
           <form onSubmit={handleSearch} className="relative flex items-center">
             <Search className="pointer-events-none absolute left-3 h-4 w-4 text-slate-400" />
             <input
+              aria-label={t.nav.searchLabel}
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search government schemes..."
+              placeholder={t.nav.searchMobilePlaceholder}
               className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-4 text-sm"
             />
           </form>
-          <div className="flex flex-col gap-1">
+          <nav aria-label="Main navigation" className="flex flex-col">
             <NavLink to="/" end onClick={() => setMobileOpen(false)} className={linkClass}>
-              Home
+              {t.nav.home}
             </NavLink>
             <NavLink to="/schemes" onClick={() => setMobileOpen(false)} className={linkClass}>
-              All Schemes Directory
+              {t.nav.allSchemesMobile}
             </NavLink>
-            <NavLink to="/digilocker" onClick={() => setMobileOpen(false)} className={linkClass}>
-              DigiLocker Auto-Fill
+            <NavLink to="/my-documents" onClick={() => setMobileOpen(false)} className={linkClass}>
+              {t.nav.myDocumentsMobile}
+              {user ? ` (${userDocuments.length})` : ""}
             </NavLink>
             <NavLink to="/chat" onClick={() => setMobileOpen(false)} className={linkClass}>
-              AI Assistant (No Login)
+              {t.nav.aiAssistantMobile}
             </NavLink>
+            {user ? (
+              <button
+                type="button"
+                onClick={() => {
+                  void logout();
+                  setMobileOpen(false);
+                }}
+                className="mast-link text-left cursor-pointer"
+              >
+                {t.nav.logout} ({user.email})
+              </button>
+            ) : (
+              <NavLink to="/login" onClick={() => setMobileOpen(false)} className={linkClass}>
+                {t.nav.loginMobile}
+              </NavLink>
+            )}
             <Link
               to="/eligibility"
               onClick={() => setMobileOpen(false)}
-              className="mt-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white"
+              className="mt-2 inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white"
             >
-              <Sparkles className="h-4 w-4" />
-              Find Schemes For You
+              {t.nav.findForYouMobile}
             </Link>
-          </div>
+          </nav>
         </div>
       )}
+      <div className="tricolour" aria-hidden="true" />
     </header>
   );
 }
