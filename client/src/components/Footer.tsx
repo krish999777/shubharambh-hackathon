@@ -54,6 +54,11 @@ export function Footer() {
                   {t.footer.eligibilityForm}
                 </Link>
               </li>
+              <li>
+                <Link to="/benefitstack" className="hover:text-emerald-400">
+                  {t.footer.benefitStack}
+                </Link>
+              </li>
             </ul>
           </div>
 

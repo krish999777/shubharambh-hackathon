@@ -22,6 +22,7 @@ import {
   tResidence,
   tState,
 } from "../i18n/taxonomies";
+import { useCitizenProfile } from "../state/CitizenProfileContext";
 import { RichContent } from "./RichContent";
 import {
   ChatProfileState,
@@ -58,6 +59,7 @@ interface ChatAssistantProps {
 export function ChatAssistant({ compact = false, onCloseDrawer }: ChatAssistantProps) {
   const navigate = useNavigate();
   const { language, t, speechLocale } = useLanguage();
+  const { updateProfile: updateSharedProfile } = useCitizenProfile();
   const [messages, setMessages] = useState<ChatMessageItem[]>(() => {
     try {
       const saved = localStorage.getItem(CHAT_STORAGE_KEY);
@@ -138,6 +140,18 @@ export function ChatAssistant({ compact = false, onCloseDrawer }: ChatAssistantP
       }));
       const res = await sendChatMessage(apiTurns, profile, language);
       setProfile(res.updatedProfile);
+      updateSharedProfile({
+        age: res.updatedProfile.age,
+        gender: res.updatedProfile.gender,
+        state: res.updatedProfile.state,
+        residence: res.updatedProfile.residence,
+        caste: res.updatedProfile.caste,
+        disability: res.updatedProfile.disability,
+        bpl: res.updatedProfile.bpl,
+        isStudent: res.updatedProfile.isStudent,
+        occupation: res.updatedProfile.occupation,
+        annualIncome: res.updatedProfile.annualIncome,
+      });
       setMessages((prev) => [
         ...prev,
         {
