@@ -1,114 +1,90 @@
 # Agent Operating Guide (`agent.md`)
 
-> **Project:** MyScheme Clone — Citizen Welfare Scheme Discovery, Eligibility Matching, DigiLocker Auto-Fill & Zero-Login AI Assistant  
+> **Project:** MyScheme Clone — Citizen Welfare Scheme Discovery Platform  
 > **Workspace Root:** `/Users/krishshah/all coding stuff/subh hack`  
-> **Related Docs:** See [`architecture.md`](./architecture.md) for system design & schemas, and [`land.md`](./land.md) for the implementation roadmap & product specification.
+> **Confirmed Stack:** **React + TypeScript** (Vite + Tailwind CSS) · **Express + TypeScript** · **PostgreSQL (`pgsql`)**  
+> **Related Docs:** [`architecture.md`](./architecture.md) (system design, schema & future AI/Jev/DigiLocker architecture) · [`land.md`](./land.md) (implementation roadmap, feature spec & landing blueprint)
 
 ---
 
-## 1. Mission & Core Product Pillars
+## 1. Mission & Scope Boundaries (V1 vs. Future Phases)
 
-This project builds a full-featured clone and intelligent upgrade of **myscheme.gov.in**, comprising four tightly integrated capabilities:
+### V1 Implemented Scope (Active Now)
+1. **Complete Scheme Directory (`myscheme.gov.in` parity):** Ingest real Central and State/UT government schemes (~4,693 schemes) into PostgreSQL with full metadata, benefits, eligibility text, application steps, required documents, and official apply links.
+2. **Search & Multi-Faceted Filtering:** PostgreSQL Full-Text Search (`tsvector` + GIN) combined with multi-facet filters (Level, State/UT, Category, Ministry/Department, Benefit Type, Application Mode, Gender, Caste, Residence, Disability, BPL).
+3. **Scheme Detail Pages:** Structured detail views mirroring `myscheme.gov.in` (Details, Benefits, Eligibility, Application Process, Documents Required, Official Links).
+4. **Multi-Step Eligibility Form ("Find Schemes for You"):** Deterministic PostgreSQL eligibility matching across Age, Gender, State, Residence, Caste/Category, Disability, BPL Status, Student Status, Occupation/Employment, and Annual Family Income.
 
-1. **Complete Scheme Directory (`myscheme.gov.in` parity):** Ingest and serve Central and State/UT government schemes with full details (benefits, eligibility, exclusions, application steps, required documents, FAQs, official portal links).
-2. **Hybrid Search & Faceted Filtering:** Instant keyword + semantic search combined with multi-facet filters (State/UT, Ministry, Category, Scheme Level, Benefit Type, Target Group, Application Mode).
-3. **Deterministic Eligibility Form + DigiLocker Auto-Fill:**
-   * Multi-step eligibility wizard matching `myscheme.gov.in` fields (Age, Gender, State, Residence, Caste/Category, Disability, Student/Education, Employment/Occupation, Annual Income, BPL status).
-   * Pluggable **DigiLocker Integration** (OAuth 2.0 + PKCE via Official/Aggregator APIs, Demo Simulator, and Local DigiLocker PDF/XML Upload) to auto-fill profile fields and compute per-scheme **Document Readiness**.
-4. **Zero-Login Conversational AI Chatbot:** An unauthenticated assistant that extracts user profile slots from natural conversation, invokes the deterministic eligibility engine, and answers scheme questions strictly grounded in database records.
+### Explicitly Deferred Features (Do NOT Implement in V1)
+* **AI / Conversational Chatbot Features:** Deferred to Future Phase.
+* **Jev (TypeSafe AI System One Model):** Researched and documented for Future Phase AI routing/classification/guardrails; do not integrate yet.
+* **DigiLocker Integration (OAuth / PDF Upload / Document Readiness):** Deferred to Future Phase.
 
 ---
 
-## 2. Target Repository Layout
-
-Agents scaffolding or extending this repository must follow this layout (adapt paths only if explicitly agreed in [`land.md`](./land.md)):
+## 2. Repository Layout
 
 ```text
 .
-├── agent.md                      # Agent rules, conventions, workflows (this file)
-├── land.md                       # Implementation plan, feature spec & landing blueprint
-├── architecture.md               # Technical architecture, schemas, API & security design
-├── .env.example                  # Documented environment variable template (no secrets)
-├── apps/
-│   └── web/                      # Next.js (App Router, TypeScript, Tailwind CSS)
-│       ├── src/
-│       │   ├── app/              # Pages & API route handlers (/api/*)
-│       │   ├── components/       # UI components (Directory, Wizard, DigiLocker, Chat)
-│       │   ├── lib/
-│       │   │   ├── db/           # PostgreSQL client, migrations, queries
-│       │   │   ├── eligibility/  # Single shared deterministic matching engine
-│       │   │   ├── digilocker/   # Pluggable adapter (aggregator/official/upload/sim)
-│       │   │   ├── search/       # Hybrid FTS + pgvector search service
-│       │   │   └── chat/         # LLM orchestrator & grounded RAG tool handlers
-│       │   └── types/            # Shared TypeScript types & Zod schemas
-│       └── tests/                # Unit & integration tests
-└── services/
-    └── ingest/                   # Python ingestion, normalization & embedding pipeline
-        ├── fetch_schemes.py      # Sitemap / API / snapshot importer for myscheme.gov.in
-        ├── normalize_rules.py    # Extracts structured eligibility rules per scheme
-        ├── embed_schemes.py      # Generates pgvector embeddings
-        └── requirements.txt
+├── agent.md                      # Agent rules, conventions & scope boundaries (this file)
+├── land.md                       # Feature spec, landing blueprint & phased roadmap
+├── architecture.md               # Technical architecture, PostgreSQL schema & future AI/Jev/DigiLocker design
+├── package.json                  # Root orchestration scripts (dev, build, typecheck, db:migrate, ingest)
+├── .env.example                  # Documented environment template
+├── server/                       # Express + TypeScript API & PostgreSQL ingestion
+│   ├── package.json
+│   ├── tsconfig.json
+│   └── src/
+│       ├── config/               # Environment validation (Zod)
+│       ├── db/                   # PostgreSQL pool, schema.sql & migration runner
+│       ├── types/                # Shared API & domain schemas (Zod)
+│       ├── services/             # schemeSearch.ts & eligibilityEngine.ts
+│       ├── routes/               # /api/schemes, /api/facets, /api/eligibility, /api/health
+│       ├── scripts/              # ingest.ts (CSV/myScheme importer -> PostgreSQL)
+│       └── index.ts              # Express server entrypoint
+└── client/                       # React + TypeScript (Vite + Tailwind CSS)
+    ├── package.json
+    ├── tsconfig.json
+    ├── vite.config.ts
+    └── src/
+        ├── api/                  # Typed API client wrapper
+        ├── types/                # Frontend domain types
+        ├── components/           # Navbar, Footer, SchemeCard, FilterSidebar, StepIndicator
+        ├── pages/                # HomePage, DirectoryPage, SchemeDetailPage, EligibilityPage
+        ├── App.tsx
+        └── main.tsx
 ```
 
 ---
 
-## 3. Non-Negotiable Engineering Rules
+## 3. Engineering Rules & Guardrails
 
-### 3.1 Single Source of Truth for Eligibility
-* **Never duplicate matching logic.** The Eligibility Wizard, DigiLocker Auto-Fill, Directory Filters, and AI Chatbot **must all call the exact same deterministic `matchSchemes(userProfile)` engine**.
-* **Never let an LLM decide eligibility.** The LLM may extract `UserProfile` fields from conversation and summarize scheme details, but eligibility determinations (`ELIGIBLE`, `PARTIAL_VERIFY`, `INELIGIBLE`) must come strictly from deterministic database/rule evaluation.
+### 3.1 Single Source of Truth for Eligibility & Search
+* **Deterministic SQL Matching:** All eligibility checks in V1 (and future AI/DigiLocker extensions) **must** execute deterministically through `server/src/services/eligibilityEngine.ts` against normalized PostgreSQL columns.
+* **Strict Null-Safe Semantics:** Unspecified user fields must not falsely disqualify a scheme; schemes with non-numeric/prose-only rules are still returned and marked transparently when manual verification of text criteria is advised.
 
-### 3.2 Anti-Hallucination & Grounding in Chatbot
-* Every scheme name, benefit amount, income cap, age limit, deadline, required document, and application URL stated by the chatbot **must** come from tool outputs retrieved from the database.
-* If a detail is missing from the scheme record, the chatbot must state that it is unavailable and link the user to the official portal URL (`official_url`) rather than guessing.
+### 3.2 Data Integrity & Attribution
+* Every imported scheme retains `slug`, `official_url` (`myscheme.gov.in` link), `apply_url` (official ministry/state application URL), and `scraped_at`.
+* Ingestion (`server/src/scripts/ingest.ts`) must be **idempotent** (`ON CONFLICT (slug) DO UPDATE`), normalize multi-word categories containing commas (e.g., `Agriculture,Rural & Environment`, `Banking,Financial Services and Insurance`, `Public Safety,Law & Justice`, `Science, IT & Communications`), and sanitize HTML `<br>` line breaks cleanly.
 
-### 3.3 DigiLocker Privacy, Security & Compliance
-* **Ephemeral document handling by default:** Raw Aadhaar numbers, `e-Aadhaar` XML files, and uploaded/fetched PDFs must be parsed transiently in memory to extract structured profile fields (`age`, `gender`, `state`, `casteCategory`, `annualIncome`, `disabilityPct`, `educationLevel`, and `availableDocTypes[]`) and immediately discarded. Do **not** store raw Aadhaar numbers or raw government PDFs in PostgreSQL.
-* **Mandatory PKCE & State:** OAuth 2.0 integrations must generate cryptographically random `state` and PKCE `code_verifier` / `code_challenge` (`S256`) stored in `HttpOnly`, `SameSite=Lax`, encrypted/signed short-lived session storage.
-* **Pluggable Adapter Pattern:** Keep all DigiLocker vendor specifics isolated behind a `DigiLockerProvider` interface so `official`, `aggregator`, `upload`, and `simulator` modes are interchangeable via environment configuration (`DIGILOCKER_MODE`).
+### 3.3 Type Safety & Input Validation
+* Validate all Express query parameters and request bodies with **Zod**.
+* Use parameterized PostgreSQL queries (`$1, $2, ...`) exclusively—never interpolate user strings into SQL.
+* Maintain TypeScript `strict: true` across both `server/` and `client/`.
 
-### 3.4 Zero-Login Guarantee for Core Access
-* Browsing schemes, filtering, using the Eligibility Wizard, and chatting with the AI Assistant **must never require user registration or login**.
-* Anonymous chat sessions and form states belong in browser `localStorage` / `sessionStorage` or URL query parameters.
-* Protect unauthenticated `/api/chat` and `/api/digilocker/parse-upload` endpoints with input size validation and rate limiting.
-
-### 3.5 Data Attribution & Sync Integrity
-* Every scheme record must retain `source_slug`, `source_url` (`myscheme.gov.in`), `official_url` (applying ministry/state portal), and `last_synced_at`.
-* Ingestion scripts must be **idempotent** (safe to re-run via `UPSERT` on `slug`) and respect rate limits and `robots.txt` when syncing public pages.
+### 3.4 Future Phase Seam Discipline (AI, Jev & DigiLocker)
+* Keep `eligibilityEngine.ts` decoupled from HTTP/UI so future **DigiLocker attribute extraction**, **Conversational AI tool calls**, and **Jev System One decision calls** (`Choice` / `Score` / `Noul`) can call the exact same `matchSchemes(profile)` service without refactoring V1.
+* When implementing **Jev** in future phases:
+  * Never replace deterministic numeric checks (age, income ceiling, state match) with probabilistic Jev calls; use **Jev** strictly for **unstructured text classification, chatbot intent routing, RAG result scoring, and confidence-calibrated gatekeeping** (and account for Jev's English-native optimization when handling Hindi/regional inputs).
+* When implementing **DigiLocker** in future phases:
+  * Enforce OAuth 2.0 + PKCE, ephemeral in-memory parsing of Aadhaar XML/certificates, and zero raw PII persistence.
 
 ---
 
-## 4. Coding & Documentation Standards
+## 4. Verification & Definition of Done (V1)
 
-* **Validation:** Validate all API payloads, query params, parsed DigiLocker outputs, and LLM tool-call arguments with **Zod** (TypeScript) or **Pydantic** (Python).
-* **Type Safety:** Keep TypeScript `strict: true` with zero `any` leaks across module boundaries.
-* **Clean Modularity:** Keep functions small, single-purpose, and shallow-nested; use lookup tables/mappings instead of long `if/elif` chains for categories, states, and document-type mappings.
-* **Environment Variables:** Never hardcode API keys or database URLs. Every new env variable must be added to `.env.example` with a comment explaining its purpose and whether it is optional.
-* **UI/UX Consistency:** Follow `myscheme.gov.in` domain terminology (Central/State, Ministry, Benefits, Eligibility, Exclusions, Application Process, Documents Required, FAQs) with responsive mobile-first layouts and accessible keyboard/screen-reader semantics.
-
----
-
-## 5. Verification & Definition of Done
-
-Before considering any implementation phase complete, an agent must verify:
-
-1. **Typecheck & Lint:** Zero TypeScript errors and zero lint errors.
-2. **Eligibility Engine Unit Tests:** Pass cases covering boundary ages (`min_age`/`max_age` inclusive), income ceilings, Central vs. State residency rules, multi-category arrays (`SC`/`ST`/`OBC`/`General`), disability thresholds, and `PARTIAL_VERIFY` flags for unstructured criteria.
-3. **DigiLocker Adapter Tests:** Verify XML/PDF fixture parsing, expired certificate detection (e.g., Income Certificate older than validity window), Document Readiness score calculation, and zero persistence of raw Aadhaar digits.
-4. **Chatbot Tool-Calling Tests:** Verify anonymous chat extracts profile slots accurately, invokes `find_eligible_schemes`, handles missing slots gracefully, and refuses to invent schemes absent from DB results.
-5. **Ingestion Integrity Check:** Confirm imported scheme count, non-empty required fields, and valid `pgvector` embeddings.
-
----
-
-## 6. Current Project Status & Pending User Decisions
-
-> **Status:** Planning & specification complete. **Do not start application coding until the user confirms the configuration choices below** (or explicitly instructs to proceed with defaults).
-
-| Decision Area | Proposed Default | Confirmed? |
-| :--- | :--- | :--- |
-| **Target Context** | Prototype / Hackathon-ready MVP extensible to production | Pending |
-| **Tech Stack** | Next.js (App Router, TS, Tailwind) + PostgreSQL (`pgvector`) + Python ingestion | Pending |
-| **DigiLocker Mode** | Pluggable Adapter: Simulator + Real DigiLocker PDF/XML Upload + Aggregator-ready OAuth | Pending |
-| **LLM Provider** | Google Gemini API (`GEMINI_API_KEY`) | Pending |
-| **Languages (v1)** | English + Hindi / Hinglish chatbot support | Pending |
-| **Scheme Data Scope** | Full `myscheme.gov.in` catalog (~5,000+ schemes) via seed + incremental sync | Pending |
+Before completing V1 work, verify:
+1. **Database & Ingestion:** `npm run db:migrate` and `npm run ingest` succeed cleanly and populate PostgreSQL (`schemes` count matches dataset, GIN/B-tree indexes built).
+2. **Typecheck & Build:** `npm run typecheck` and `npm run build` pass with zero errors in both `server/` and `client/`.
+3. **API Verification:** `/api/health`, `/api/facets`, `/api/schemes` (keyword + multi-facet filtering + pagination), `/api/schemes/:slug`, and `POST /api/eligibility/match` return accurate HTTP 200 responses from live PostgreSQL data.
+4. **UI Verification:** Live Vite React app renders Homepage, Directory with live filters & search, Scheme Detail view, and Multi-Step Eligibility Form cleanly without console/runtime errors.
